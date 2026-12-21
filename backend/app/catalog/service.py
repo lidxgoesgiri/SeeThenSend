@@ -128,6 +128,8 @@ def load() -> Stock:
     for key, render in renders.items():
         if render.status == "ready":
             files[render.file or ""] = _recorded(key, render)
+        elif render.status == "failed" and not render.error_code:
+            raise ValueError(f"{key} in renders.json failed without a reason")
 
     items = {v.id: _item(p, v, files, renders) for p in book.products for v in p.variants}
     known = {f"{variant}--{person}" for variant in items for person in _WEARING}

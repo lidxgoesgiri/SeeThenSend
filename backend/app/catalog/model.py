@@ -65,4 +65,5 @@ class Render(BaseModel):
     latency_ms: int | None = None
     poll_gap_ms: int | None = None
     error_code: str | None = None
+    earlier_failures: list[str] = []  # the error codes of attempts that this one replaced
     rendered_at: datetime | None = None

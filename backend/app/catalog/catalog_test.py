@@ -103,7 +103,7 @@ def test_the_app_does_not_start_with_a_broken_catalogue(shelf, damage):
         bootstrap.create_app()
 
 
-@pytest.mark.parametrize("damage", [{"sha256": "f" * 64}, {"rendered_at": None}])
+@pytest.mark.parametrize("damage", [{"sha256": "f" * 64}, {"rendered_at": None}, {"status": "failed"}])
 def test_the_app_does_not_start_when_a_recorded_tryon_is_not_what_was_measured(shelf, damage):
     shelf.record("kurta-teal", **damage)
     with pytest.raises(ValueError, match="kurta-teal--model"):
