@@ -1,10 +1,11 @@
 """One small connection pool. `with db.tx() as c:` is one transaction."""
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from threading import Lock
+from typing import Any
 
-from psycopg import Connection
+from psycopg import Connection, sql
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
@@ -52,3 +53,13 @@ def tx(wait_s: float | None = None) -> Iterator[Connection]:
         # Not a connection option: the pooler refuses that startup parameter.
         c.execute("SET LOCAL statement_timeout = '5s'")
         yield c
+
+
+def insert(c: Connection, table: str, rows: Sequence[Mapping[str, Any]]) -> None:
+    """Insert rows that share the same columns with one statement."""
+    names = list(rows[0])
+    one = sql.SQL("({})").format(sql.SQL(", ").join([sql.Placeholder()] * len(names)))
+    query = sql.SQL("INSERT INTO {} ({}) VALUES {}").format(
+        sql.Identifier(table), sql.SQL(", ").join(map(sql.Identifier, names)), sql.SQL(", ").join([one] * len(rows))
+    )
+    c.execute(query, [row[name] for row in rows for name in names])

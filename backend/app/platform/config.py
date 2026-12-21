@@ -6,10 +6,18 @@ __all__ = ["Settings", "current", "load", "problems", "replace"]
 
 VERSION, API = "0.1.0", "/api/v1"
 CONSENT_VERSION, EXPERIMENT_CONSENT_VERSION = "2026-12-22", "2026-12-22"
+CONSENT_TEXT = (  # a new text needs a new version, because the version is stored with every photo
+    "I am 18 or older and this is a photo of me. I agree that it is sent to Clothsy AI to create a preview of me"
+    " wearing this item. Anyone who has this link, including the store that sent it, can see these pictures."
+    " SeeThenSend deletes my photo and the previews 24 hours after I answer, or after 7 days at the latest, and I can"
+    " delete them here at any time. Database backups may keep a copy for a short time after that. Clothsy AI keeps its"
+    " own copy for up to 35 days."
+)
 
 WORKSPACE_TTL_DAYS, WORKSPACE_TOUCH_MINUTES = 14, 10
 MAX_ORDERS_PER_WORKSPACE = 50
 MAX_WORKSPACES, MAX_WORKSPACES_PER_HOUR, MAX_SESSIONS_PER_HOUR = 5000, 600, 1000
+WORKSPACES_PER_VISITOR_HOUR, REQUESTS_PER_TOKEN_MINUTE = 20, 120
 
 UPLOAD_MAX_BYTES = 4 * 1024 * 1024  # below Vercel's 4.5 MB body limit
 PHOTO_MAX_PIXELS = 40_000_000

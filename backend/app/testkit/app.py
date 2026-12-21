@@ -1,6 +1,7 @@
 """A test client that compares every response with the contract."""
 
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
@@ -45,6 +46,33 @@ class Bearer:
 
     def delete(self, url: str, **kw):
         return self._call("DELETE", url, **kw)
+
+
+class Store(Bearer):
+    """The owner of a new demo store."""
+
+    def __init__(self, api: Api):
+        made = api.post("/workspaces").json()
+        super().__init__(api, made["workspace_token"])
+        self.orders = made["orders"]
+
+    def place(self, variant_id: str = "kurta-teal", payment_method: str = "cod") -> dict:
+        body = {"client_ref": str(uuid4()), "variant_id": variant_id, "payment_method": payment_method}
+        r = self.post("/store/orders", json=body)
+        assert r.status_code == 201, r.text
+        return r.json()
+
+    def shopper(self, order: dict) -> "Shopper":
+        return Shopper(self.api, order["shopper_url"].split("#")[1])
+
+
+class Shopper(Bearer):
+    """Whoever holds the link of one order."""
+
+    def answer(self, answer: str, variant_id: str | None = None):
+        return self.post(
+            "/shopper/answer", json={"answer": answer} | ({"variant_id": variant_id} if variant_id else {})
+        )
 
 
 def problem(response) -> str:

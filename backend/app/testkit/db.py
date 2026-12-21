@@ -20,19 +20,29 @@ def prepare() -> None:
     migrations.run(URL)
 
 
-def empty() -> None:
+@cache
+def _connection() -> psycopg.Connection:
     prepare()
-    with psycopg.connect(URL, autocommit=True) as c:
-        c.execute(
-            "TRUNCATE workspace, orders, order_event, image, tryon, tryon_metric, engine_state, clothsy_upload,"
-            " experiment_session, experiment_answer RESTART IDENTITY"
-        )
+    return psycopg.connect(URL, autocommit=True, row_factory=psycopg.rows.dict_row)
+
+
+def close() -> None:
+    if _connection.cache_info().currsize:
+        _connection().close()
+        _connection.cache_clear()
+
+
+def empty() -> None:
+    # Everything else hangs on these. DELETE, because TRUNCATE writes new files for every table and index.
+    _connection().execute(
+        "DELETE FROM workspace; DELETE FROM experiment_session; DELETE FROM tryon_metric;"
+        " DELETE FROM engine_state; DELETE FROM clothsy_upload"
+    )
 
 
 def rows(query: str, *params) -> list[dict]:
-    with psycopg.connect(URL, autocommit=True, row_factory=psycopg.rows.dict_row) as c:
-        cur = c.execute(query, params)
-        return cur.fetchall() if cur.description else []
+    cur = _connection().execute(query, params or None)
+    return cur.fetchall() if cur.description else []
 
 
 def one(query: str, *params) -> dict:
