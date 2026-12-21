@@ -1441,12 +1441,16 @@ components:
     StudyResults:
       type: object
       additionalProperties: false
-      required: [ready, consent, people_started, people_completed, arms, comparisons, enough_people]
+      required: [ready, consent, ends_at, people_started, people_completed, arms, comparisons, enough_people]
       properties:
         ready:
           type: boolean
           description: False until the study's garments all have a recorded try-on with the right colour
         consent: { $ref: "#/components/schemas/Consent" }
+        ends_at:
+          type: string
+          format: date-time
+          description: Fixed in advance. Sessions that begin later can be played through but are not counted.
         people_started: { type: integer, minimum: 0 }
         people_completed: { type: integer, minimum: 0 }
         arms:

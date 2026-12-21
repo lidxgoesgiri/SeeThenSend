@@ -6,6 +6,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app.catalog import handler as catalog
+from app.experiment import handler as experiment
 from app.order import handler as store
 from app.order import shopper
 from app.photo import handler as photo
@@ -38,6 +39,6 @@ def health() -> Health:
 
 
 api = APIRouter(prefix=config.API)
-for part in (catalog, workspace, store, shopper, photo, tryon, sweep):
+for part in (catalog, workspace, store, shopper, photo, tryon, experiment, sweep):
     api.include_router(part.router)
 api.include_router(router)
