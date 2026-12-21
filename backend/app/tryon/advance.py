@@ -30,12 +30,12 @@ _REFUSALS = {  # every other refusal is a mistake of ours: engine-error
     "GARMENT_REJECTED": "garment-unsupported",
     "INSUFFICIENT_CREDITS": "no-credits",
 }
-_LEASE = """
-  UPDATE tryon SET lease_until = %(until)s
-   WHERE id = %(id)s AND status IN ('queued', 'rendering') AND lease_until <= %(now)s AND next_poll_at <= %(now)s
-     AND EXISTS (SELECT 1 FROM image i WHERE i.id = person_image_id AND i.expires_at > %(now)s)
-  RETURNING *
-"""
+_DUE = sql.SQL("""
+  status IN ('queued', 'rendering') AND lease_until <= %(now)s AND next_poll_at <= %(now)s
+  AND EXISTS (SELECT 1 FROM image i WHERE i.id = person_image_id AND i.expires_at > %(now)s)
+""")
+_LEASE = sql.SQL("UPDATE tryon SET lease_until = %(until)s WHERE id = %(id)s AND {} RETURNING *").format(_DUE)
+_OVERDUE = sql.SQL("SELECT id FROM tryon WHERE {} ORDER BY lease_until LIMIT %(limit)s").format(_DUE)
 
 
 class _Overtaken(Exception):
@@ -49,12 +49,18 @@ class _Picture(NamedTuple):
     height: int
 
 
-def advance(tryon_id: UUID) -> None:
-    """Do the next step, if it is time for it and nobody else is doing it."""
+def overdue(limit: int) -> list[UUID]:
+    """Try-ons that could have moved on, those that nobody touched for the longest time first."""
+    with db.tx() as c:
+        return [t["id"] for t in c.execute(_OVERDUE, {"now": clock.now(), "limit": limit}).fetchall()]
+
+
+def advance(tryon_id: UUID) -> bool:
+    """Do the next step, if it is time for it and nobody else is doing it. False when there was nothing to do."""
     engine = clothsy.engine()
     row = _lease(tryon_id) if engine else None
     if engine is None or row is None:
-        return
+        return False
     with suppress(_Overtaken):
         try:
             if row["status"] == "queued":
@@ -65,6 +71,7 @@ def advance(tryon_id: UUID) -> None:
             _later(row, err)
         except clothsy.Refused as err:
             _refused(row, err)
+    return True
 
 
 def _lease(tryon_id: UUID) -> Row | None:
@@ -173,6 +180,12 @@ def _uploaded(engine: Engine, sha256: str, data: bytes, mime: str) -> str:
             (sha256, made.id, made.expires_at),
         )
     return made.id
+
+
+def drop_expired_uploads() -> int:
+    """Clothsy has deleted these pictures, so their ids are worth nothing."""
+    with db.tx() as c:
+        return c.execute("DELETE FROM clothsy_upload WHERE expires_at <= %s", (clock.now(),)).rowcount
 
 
 # --- rendering ------------------------------------------------------------------------------------------------------

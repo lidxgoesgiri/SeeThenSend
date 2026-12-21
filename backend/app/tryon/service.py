@@ -131,23 +131,30 @@ def _queue(c: Connection, order: Row, item: catalog.Item, photo: Row, now: datet
 
 
 def _require_engine() -> None:
-    """Refuse before anything is stored when no try-on can start now, and learn how many credits are left."""
-    engine = clothsy.engine()
-    if engine is None:
+    """Refuse before anything is stored when no try-on can start now."""
+    if clothsy.engine() is None:
         raise _unavailable("off")
-    if isinstance(engine, clothsy.Mock):
-        return
+    if not learn_credits():
+        raise _unavailable("engine_down")
+
+
+def learn_credits() -> bool:
+    """Ask Clothsy how many credits are left, when try-ons are live. False if it does not say."""
+    engine = clothsy.engine()
+    if not isinstance(engine, clothsy.Client):
+        return True
     try:
         credits = engine.account()
     except (clothsy.Temporary, clothsy.Refused) as err:
         middleware.event("clothsy.unavailable", why=str(err))
-        raise _unavailable("engine_down") from err
+        return False
     with db.tx() as c:
         c.execute(
             "INSERT INTO engine_state (credits, checked_at) VALUES (%(credits)s, %(now)s)"
             " ON CONFLICT (id) DO UPDATE SET credits = %(credits)s, checked_at = %(now)s",
             {"credits": credits, "now": clock.now()},
         )
+    return True
 
 
 def _unavailable(reason: str) -> ProblemError:
