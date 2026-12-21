@@ -1,0 +1,35 @@
+"""Every router under /api/v1, plus the health check."""
+
+from typing import Literal
+
+from fastapi import APIRouter
+from pydantic import BaseModel
+
+from app.platform import config, db
+
+
+class Health(BaseModel):
+    status: Literal["ok"]
+    version: str
+    database: Literal["ok"]
+    live_tryon: Literal["on", "off"]
+
+
+router = APIRouter()
+
+
+def database_ok() -> None:
+    with db.tx(wait_s=db.HEALTH_TIMEOUT_S) as c:
+        c.execute("SELECT 1")
+
+
+@router.get("/health")
+def health() -> Health:
+    database_ok()
+    live = config.current().clothsy_mode == "live"
+    return Health(status="ok", version=config.VERSION, database="ok", live_tryon="on" if live else "off")
+
+
+api = APIRouter(prefix=config.API)
+for r in (router,):
+    api.include_router(r)

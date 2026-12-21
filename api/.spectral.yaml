@@ -1,0 +1,30 @@
+extends:
+  - spectral:oas
+  - "@stoplight/spectral-owasp-ruleset"
+
+overrides:
+  - files: ["openapi.yaml"]
+    rules:
+      # Health, catalogue and the study need no sign-in; every other operation declares a bearer token itself.
+      owasp:api2:2023-read-restricted: off
+      owasp:api2:2023-write-restricted: off
+      # 401, 429 and validation answers are declared where an operation can really give them.
+      owasp:api8:2023-define-error-responses-401: off
+      owasp:api8:2023-define-error-validation: off
+      owasp:api4:2023-rate-limit-responses-429: off
+      # Limits are answered with Retry-After (RFC 9110) and described on the operations that have one.
+      owasp:api4:2023-rate-limit: off
+      # Cross-origin headers are set for the whole application, not per answer.
+      owasp:api8:2023-define-cors-origin: off
+      # Requests are bounded where they are defined; these rules also ask for bounds on what the server sends.
+      owasp:api3:2023-no-additionalProperties: off
+      owasp:api3:2023-constrained-additionalProperties: off
+      owasp:api4:2023-string-limit: off
+      owasp:api4:2023-string-restricted: off
+      owasp:api4:2023-array-limit: off
+      owasp:api4:2023-integer-limit: off
+      owasp:api4:2023-integer-limit-legacy: off
+      owasp:api4:2023-integer-format: off
+      # One server, one audience: there is nothing to tell apart in the inventory.
+      owasp:api9:2023-inventory-access: off
+      owasp:api9:2023-inventory-environment: off

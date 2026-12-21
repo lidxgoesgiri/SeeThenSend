@@ -1,0 +1,1478 @@
+# Source of truth for the SeeThenSend API. Change this file first, then backend and frontend.
+openapi: 3.1.0
+info:
+  title: SeeThenSend API
+  version: 0.1.0
+  license:
+    name: MIT
+    identifier: MIT
+  contact:
+    name: SeeThenSend
+    url: https://github.com/lidxgoesgiri/SeeThenSend
+  description: |
+    "See it on you, then we send it." Cash-on-delivery orders are held until the shopper has seen the garment
+    being worn and answered: send, change the colour, or cancel.
+
+    - Tokens are capabilities. A store token opens one demo workspace, a shopper token opens one order, a study
+      token opens one study session. An id that belongs to someone else always answers 404.
+    - Money is whole rupees. Times are ISO 8601 UTC.
+    - Errors are RFC 9457 problem+json. `detail` is safe to show to people.
+    - Every JSON response carries `Cache-Control: private, no-store`.
+    - When the server has a proxy secret, only the frontend may call it (403 `direct-access`), except health,
+      images and the scheduled sweep.
+servers:
+  - url: /
+    description: "Same origin as the frontend, which forwards /api/v1/* (local backend: http://localhost:8000)"
+tags:
+  - name: health
+    description: Service status
+  - name: catalog
+    description: The demo store's products and pictures
+  - name: workspace
+    description: One private demo store per visitor
+  - name: store
+    description: The store's board, for the holder of a workspace token
+  - name: shopper
+    description: One order, for the holder of its link
+  - name: images
+    description: Private pictures behind short-lived signed links
+  - name: evidence
+    description: Measured try-on latency and colour accuracy
+  - name: experiment
+    description: Randomised study of three messages
+  - name: internal
+    description: Scheduled housekeeping
+security: []
+
+paths:
+  /api/v1/health:
+    get:
+      tags: [health]
+      operationId: getHealth
+      summary: Service and database status
+      description: Answers 503 when the database does not respond within 10 seconds. Never states remaining credits.
+      responses:
+        "200":
+          description: Service and database are up
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+
+  /api/v1/catalog:
+    get:
+      tags: [catalog]
+      operationId: getCatalog
+      summary: Four products in two colours each
+      description: >-
+        `on_model` and `on_sample` are recorded Clothsy try-ons. A recorded try-on whose colour drifted too far is
+        not offered as a picture, so the field is null.
+      responses:
+        "200":
+          description: The demo store's catalogue
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Catalog" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/catalog/images/{file}:
+    get:
+      tags: [catalog]
+      operationId: getCatalogImage
+      summary: A catalogue picture
+      description: Only file names listed in the catalogue are served. Cached for a year; the link carries a content hash.
+      parameters:
+        - name: file
+          in: path
+          required: true
+          description: File name from an `ImageRef.url`
+          schema: { type: string, maxLength: 80, pattern: "^[a-z0-9][a-z0-9.-]*$" }
+        - name: v
+          in: query
+          required: false
+          description: First eight characters of the file's SHA-256, only used to bust caches
+          schema: { type: string, maxLength: 64 }
+      responses:
+        "200": { $ref: "#/components/responses/Picture" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/workspaces:
+    post:
+      tags: [workspace]
+      operationId: createWorkspace
+      summary: Create a private demo store with six example orders
+      description: >-
+        No account needed. The token is shown once; the browser keeps it. A workspace disappears 14 days after its
+        last use. Limits: 20 per hour per visitor, 600 per hour for everyone.
+      responses:
+        "201":
+          description: The new workspace and its example orders
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkspaceCreated" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+
+  /api/v1/store/orders:
+    get:
+      tags: [store]
+      operationId: listOrders
+      summary: Every order of the workspace, newest first
+      description: Applies the no-answer rule to overdue orders first. A workspace holds at most 50 orders, so there are no pages.
+      security: [{ workspaceToken: [] }]
+      responses:
+        "200":
+          description: The workspace's orders
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderList" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+    post:
+      tags: [store]
+      operationId: createOrder
+      summary: Place a demo order
+      description: >-
+        The customer is one of eight made-up people. A cash-on-delivery order at or above the store's threshold is
+        held. Sending the same `client_ref` again returns the order that already exists.
+      security: [{ workspaceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrderCreate" }
+      responses:
+        "200":
+          description: This `client_ref` was used before with the same content
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "201":
+          description: The new order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+
+  /api/v1/store/orders/{order_id}:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    get:
+      tags: [store]
+      operationId: getOrder
+      summary: One order with its timeline
+      description: Never contains the shopper's photo or try-on pictures, only whether the shopper tried it on.
+      security: [{ workspaceToken: [] }]
+      responses:
+        "200":
+          description: The order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderDetail" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+
+  /api/v1/store/orders/{order_id}/message:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      tags: [store]
+      operationId: prepareMessage
+      summary: The message to send to the shopper, with a WhatsApp link
+      description: >-
+        May be called again; only the first call is recorded as sent. The WhatsApp link holds no phone number, so
+        the sender picks the chat and no number is ever stored.
+      security: [{ workspaceToken: [] }]
+      responses:
+        "200":
+          description: Message text and links
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+
+  /api/v1/store/orders/{order_id}/decision:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      tags: [store]
+      operationId: decideOrder
+      summary: The store releases or cancels a held order itself
+      description: Repeating the store's own recorded decision answers 200. Any other decision on a finished order answers 409.
+      security: [{ workspaceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StoreDecision" }
+      responses:
+        "200":
+          description: The order after the decision
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+
+  /api/v1/store/settings:
+    get:
+      tags: [store]
+      operationId: getSettings
+      summary: How long to wait and what happens without an answer
+      description: The current rules of this workspace.
+      security: [{ workspaceToken: [] }]
+      responses:
+        "200":
+          description: Current settings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settings" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+    put:
+      tags: [store]
+      operationId: updateSettings
+      summary: Replace the settings
+      description: >-
+        A new waiting time applies to orders created afterwards. A new no-answer action also applies to held orders
+        that are already overdue.
+      security: [{ workspaceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Settings" }
+      responses:
+        "200":
+          description: The settings as stored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settings" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+
+  /api/v1/store/summary:
+    get:
+      tags: [store]
+      operationId: getSummary
+      summary: What the messages changed, with the assumption behind the savings
+      description: >-
+        `avoided_cost_inr` is `dispatches_avoided` times the store's own `rto_cost_inr`. It is an assumption, not a
+        measurement. Rates are null when nothing has been counted yet.
+      security: [{ workspaceToken: [] }]
+      responses:
+        "200":
+          description: Counts for this workspace
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Summary" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+
+  /api/v1/shopper/order:
+    get:
+      tags: [shopper]
+      operationId: getShopperOrder
+      summary: Everything the shopper's page needs
+      description: >-
+        Does not count as opening the link, so chat previews are not mistaken for a shopper. The page calls
+        `POST /shopper/open` once it is on screen.
+      security: [{ orderToken: [] }]
+      responses:
+        "200":
+          description: The order as the shopper sees it
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShopperOrder" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+
+  /api/v1/shopper/open:
+    post:
+      tags: [shopper]
+      operationId: openOrder
+      summary: The shopper's page is on screen
+      description: Records the first opening of a held order. Later calls change nothing.
+      security: [{ orderToken: [] }]
+      responses:
+        "204":
+          description: Recorded, or already known
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+
+  /api/v1/shopper/photo:
+    post:
+      tags: [shopper]
+      operationId: addPhoto
+      summary: Add a photo and start a try-on of the ordered colour
+      description: >-
+        The photo is turned upright, made smaller and stripped of metadata before it is stored. Sending the same
+        photo again returns the try-on that is already running or ready. A different photo replaces the old one and
+        deletes its pictures. Limit: 6 uploads per hour per order.
+      security: [{ orderToken: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/PhotoForm" }
+      responses:
+        "202":
+          description: Photo stored, try-on started
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PhotoAccepted" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMedia" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+    delete:
+      tags: [shopper]
+      operationId: deletePhoto
+      summary: Delete the photo and every picture made from it
+      description: Works at any time, also after the order is finished. A try-on that is still running is dropped.
+      security: [{ orderToken: [] }]
+      responses:
+        "204":
+          description: Nothing of the photo is left here
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+
+  /api/v1/shopper/tryons:
+    post:
+      tags: [shopper]
+      operationId: startTryOn
+      summary: Try another colour on the stored photo
+      description: Needs no access code again. A colour that is already running or ready is returned without using a credit.
+      security: [{ orderToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TryOnCreate" }
+      responses:
+        "202":
+          description: The try-on
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TryOn" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+
+  /api/v1/shopper/tryons/{tryon_id}:
+    parameters:
+      - $ref: "#/components/parameters/TryOnId"
+    get:
+      tags: [shopper]
+      operationId: getTryOn
+      summary: Status of a try-on; asking also moves it forward
+      description: Ask again only after `poll_after_ms`. When it is null the try-on is finished and there is nothing to ask.
+      security: [{ orderToken: [] }]
+      responses:
+        "200":
+          description: The try-on now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TryOn" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+
+  /api/v1/shopper/answer:
+    post:
+      tags: [shopper]
+      operationId: answerOrder
+      summary: Send it, send another colour, cancel, or report a wrong address
+      description: >-
+        `send` and `cancel` finish the order. `address_wrong` keeps it held for the store. Repeating the recorded
+        answer answers 200; a different answer on a finished order answers 409 with `order_status`.
+      security: [{ orderToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Answer" }
+      responses:
+        "200":
+          description: The order after the answer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShopperOrder" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+
+  /api/v1/images/{image_id}:
+    get:
+      tags: [images]
+      operationId: getPrivateImage
+      summary: A shopper's picture behind a signed link
+      description: Links live for 10 minutes. A wrong signature, an expired link and a deleted picture all answer the same 404.
+      parameters:
+        - name: image_id
+          in: path
+          required: true
+          description: Picture id from an `ImageRef.url`
+          schema: { type: string, format: uuid }
+        - name: exp
+          in: query
+          required: true
+          description: Unix time at which the link stops working
+          schema: { type: string, maxLength: 12 }
+        - name: sig
+          in: query
+          required: true
+          description: Signature over the id and the expiry
+          schema: { type: string, maxLength: 64 }
+      responses:
+        "200": { $ref: "#/components/responses/Picture" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+
+  /api/v1/evidence/tryons:
+    get:
+      tags: [evidence]
+      operationId: getTryOnEvidence
+      summary: Measured latency and colour accuracy of real try-ons
+      description: >-
+        Recorded catalogue try-ons and live shopper try-ons together, without any id. Failures are counted.
+        Latency is what the shopper waited, from request to finished picture. A try-on whose finish time is too
+        uncertain, because we asked too rarely, is counted in `excluded`. Percentiles are null below five samples.
+      responses:
+        "200":
+          description: The numbers, each with its sample size
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TryOnEvidence" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+
+  /api/v1/experiment/sessions:
+    post:
+      tags: [experiment]
+      operationId: startStudy
+      summary: Join the study of three messages
+      description: >-
+        Six pretend orders in random order, two for each kind of message. The kind is not revealed. Limits: 30 per
+        hour per visitor, 1,000 per hour for everyone.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StudyStart" }
+      responses:
+        "201":
+          description: The session and its six pretend orders
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudySession" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+
+  /api/v1/experiment/session:
+    get:
+      tags: [experiment]
+      operationId: getStudySession
+      summary: Continue a study session after a reload
+      description: The same six pretend orders, with the numbers of those already answered.
+      security: [{ experimentToken: [] }]
+      responses:
+        "200":
+          description: The session
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudySession" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+
+  /api/v1/experiment/answers:
+    post:
+      tags: [experiment]
+      operationId: answerStudy
+      summary: Answer one pretend order
+      description: The first answer for a trial counts. Sending another one returns the first.
+      security: [{ experimentToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StudyAnswer" }
+      responses:
+        "200":
+          description: This trial was already answered; here is the first answer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudyAnswer" }
+        "201":
+          description: The answer as stored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudyAnswer" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+
+  /api/v1/experiment/results:
+    get:
+      tags: [experiment]
+      operationId: getStudyResults
+      summary: Results of the study so far
+      description: >-
+        Stated intentions about pretend orders, not real parcels. Comparisons use only people who finished all six
+        orders and stay empty below ten of them. Also carries the consent text the study page must show.
+      responses:
+        "200":
+          description: Counts per kind of message and paired differences
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudyResults" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+
+  /api/v1/internal/sweep:
+    get:
+      tags: [internal]
+      operationId: runSweep
+      summary: Delete what has expired, apply waiting rules, finish try-ons
+      description: Called by the scheduler every 15 minutes. Every step can be repeated safely.
+      security: [{ cronSecret: [] }]
+      responses:
+        "200":
+          description: What this run did
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SweepReport" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+
+components:
+  securitySchemes:
+    workspaceToken:
+      type: http
+      scheme: bearer
+      description: From `POST /workspaces`
+    orderToken:
+      type: http
+      scheme: bearer
+      description: The part after `#` in the shopper's link
+    experimentToken:
+      type: http
+      scheme: bearer
+      description: From `POST /experiment/sessions`
+    cronSecret:
+      type: http
+      scheme: bearer
+      description: Known only to the scheduler
+
+  parameters:
+    OrderId:
+      name: order_id
+      in: path
+      required: true
+      description: Order id from the board
+      schema: { type: string, format: uuid }
+    TryOnId:
+      name: tryon_id
+      in: path
+      required: true
+      description: Try-on id
+      schema: { type: string, format: uuid }
+
+  responses:
+    Picture:
+      description: The picture
+      content:
+        image/jpeg: {}
+        image/png: {}
+    InvalidRequest:
+      description: "`invalid-request` (see `errors`) or `unsupported-image`"
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Unauthorized:
+      description: "`unauthorized`: the store or scheduler token is missing or wrong"
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Forbidden:
+      description: "`direct-access` or `access-code-invalid`"
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotFound:
+      description: "`not-found`: no such thing, or it is not yours"
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Conflict:
+      description: >-
+        `order-already-resolved` (with `order_status`), `variant-unavailable`, `client-ref-reused`, `order-limit`,
+        `photo-missing`, `live-tryon-unavailable` (with `reason`) or `experiment-not-ready`
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    TooLarge:
+      description: "`payload-too-large`: photos may be 4 MB, everything else 64 KB"
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    UnsupportedMedia:
+      description: "`unsupported-media`: not a JPEG, PNG or WebP"
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Unprocessable:
+      description: "`consent-required` or `photo-too-small`"
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    RateLimited:
+      description: "`rate-limited`: try again after `retry_after` seconds"
+      headers:
+        Retry-After:
+          description: Seconds to wait
+          schema: { type: integer, format: int32, minimum: 1, maximum: 3600 }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Internal:
+      description: "`internal`: unexpected error; quote `request_id`"
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    DatabaseUnavailable:
+      description: "`database-unavailable`: try again shortly"
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+
+  schemas:
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, detail]
+      properties:
+        type:
+          type: string
+          enum:
+            - /problems/invalid-request
+            - /problems/unsupported-image
+            - /problems/unauthorized
+            - /problems/access-code-invalid
+            - /problems/direct-access
+            - /problems/not-found
+            - /problems/order-already-resolved
+            - /problems/variant-unavailable
+            - /problems/client-ref-reused
+            - /problems/order-limit
+            - /problems/photo-missing
+            - /problems/live-tryon-unavailable
+            - /problems/experiment-not-ready
+            - /problems/payload-too-large
+            - /problems/unsupported-media
+            - /problems/consent-required
+            - /problems/photo-too-small
+            - /problems/rate-limited
+            - /problems/internal
+            - /problems/database-unavailable
+        title: { type: string }
+        status: { type: integer, minimum: 400, maximum: 599 }
+        detail: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [field, problem]
+            properties:
+              field: { type: string }
+              problem: { type: string }
+        order_status: { $ref: "#/components/schemas/OrderStatus" }
+        reason: { $ref: "#/components/schemas/LiveReason" }
+        retry_after: { type: integer, minimum: 1 }
+        request_id: { type: string }
+
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status, version, database, live_tryon]
+      properties:
+        status: { type: string, enum: [ok] }
+        version: { type: string }
+        database: { type: string, enum: [ok] }
+        live_tryon: { type: string, enum: ["on", "off"] }
+
+    ImageRef:
+      type: object
+      additionalProperties: false
+      required: [url, width, height, alt, ai_generated]
+      properties:
+        url:
+          type: string
+          description: Path on the frontend's own origin
+          pattern: "^/api/v1/(catalog/images|images)/"
+        width: { type: integer, minimum: 1 }
+        height: { type: integer, minimum: 1 }
+        alt:
+          type: string
+          description: Ready to use as alternative text. Starts with "AI-generated" when `ai_generated` is true.
+        ai_generated: { type: boolean }
+
+    Picture:
+      type: object
+      additionalProperties: false
+      required: [kind, image, note]
+      properties:
+        kind: { type: string, enum: [on_you, on_model, on_sample, garment] }
+        image: { $ref: "#/components/schemas/ImageRef" }
+        note:
+          description: >-
+            `color_shifted`: the try-on on the shopper's photo came out in a different colour, so this picture is
+            shown instead. `color_unchecked`: the colour could not be measured.
+          type: [string, "null"]
+          enum: [color_shifted, color_unchecked, null]
+
+    Variant:
+      type: object
+      additionalProperties: false
+      required: [id, color_name, color_hex, in_stock, garment, on_model, on_sample]
+      properties:
+        id: { type: string }
+        color_name: { type: string }
+        color_hex: { type: string, pattern: "^#[0-9A-F]{6}$" }
+        in_stock: { type: boolean }
+        garment: { $ref: "#/components/schemas/ImageRef" }
+        on_model:
+          anyOf: [{ $ref: "#/components/schemas/Picture" }, { type: "null" }]
+        on_sample:
+          anyOf: [{ $ref: "#/components/schemas/Picture" }, { type: "null" }]
+
+    Product:
+      type: object
+      additionalProperties: false
+      required: [id, title, price_inr, variants]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        price_inr: { type: integer, minimum: 1 }
+        variants:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items: { $ref: "#/components/schemas/Variant" }
+
+    Catalog:
+      type: object
+      additionalProperties: false
+      required: [store_name, currency, products]
+      properties:
+        store_name: { type: string }
+        currency: { type: string, enum: [INR] }
+        products:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items: { $ref: "#/components/schemas/Product" }
+
+    OrderStatus:
+      type: string
+      enum: [on_hold, released, cancelled]
+    Attention:
+      type: string
+      enum: [none, address, no_answer]
+    PaymentMethod:
+      type: string
+      enum: [cod, prepaid]
+
+    ProductName:
+      type: object
+      additionalProperties: false
+      required: [id, title]
+      properties:
+        id: { type: string }
+        title: { type: string }
+    VariantName:
+      type: object
+      additionalProperties: false
+      required: [id, color_name]
+      properties:
+        id: { type: string }
+        color_name: { type: string }
+
+    OrderFields:
+      type: object
+      description: What `Order` and `OrderDetail` share
+      required:
+        - id
+        - number
+        - status
+        - attention
+        - resolution
+        - payment_method
+        - total_inr
+        - product
+        - ordered_variant
+        - current_variant
+        - swapped
+        - customer
+        - hold_until
+        - message_sent_at
+        - opened_at
+        - answered_at
+        - resolved_at
+        - created_at
+        - shopper_url
+        - shopper_tried_on
+        - picture
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, minimum: 1001 }
+        status: { $ref: "#/components/schemas/OrderStatus" }
+        attention: { $ref: "#/components/schemas/Attention" }
+        resolution:
+          type: [string, "null"]
+          enum: [not_held, shopper_send, shopper_cancel, rule_release, rule_cancel, store_release, store_cancel, null]
+        payment_method: { $ref: "#/components/schemas/PaymentMethod" }
+        total_inr: { type: integer, minimum: 1 }
+        product: { $ref: "#/components/schemas/ProductName" }
+        ordered_variant: { $ref: "#/components/schemas/VariantName" }
+        current_variant: { $ref: "#/components/schemas/VariantName" }
+        swapped: { type: boolean }
+        customer:
+          type: object
+          additionalProperties: false
+          required: [name, city, address_line]
+          properties:
+            name: { type: string }
+            city: { type: string }
+            address_line: { type: string }
+        hold_until: { type: [string, "null"], format: date-time }
+        message_sent_at: { type: [string, "null"], format: date-time }
+        opened_at: { type: [string, "null"], format: date-time }
+        answered_at: { type: [string, "null"], format: date-time }
+        resolved_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+        shopper_url:
+          type: string
+          description: The token sits behind `#`, so it is never sent to a server as part of an address
+          pattern: "^https?://.+/o#"
+        shopper_tried_on: { type: boolean }
+        picture:
+          description: Never the shopper's own picture
+          $ref: "#/components/schemas/Picture"
+
+    OrderEvent:
+      type: object
+      additionalProperties: false
+      required: [type, actor, at, from_color, to_color]
+      properties:
+        type:
+          type: string
+          enum:
+            - created
+            - held
+            - message_sent
+            - opened
+            - photo_added
+            - photo_deleted
+            - tryon_ready
+            - tryon_failed
+            - address_flagged
+            - no_answer_flagged
+            - swapped
+            - released
+            - cancelled
+        actor: { type: string, enum: [shopper, store, rule, system] }
+        at: { type: string, format: date-time }
+        from_color: { type: [string, "null"] }
+        to_color: { type: [string, "null"] }
+
+    Order:
+      type: object
+      allOf: [{ $ref: "#/components/schemas/OrderFields" }]
+      unevaluatedProperties: false
+
+    OrderDetail:
+      type: object
+      allOf: [{ $ref: "#/components/schemas/OrderFields" }]
+      unevaluatedProperties: false
+      required: [events]
+      properties:
+        events:
+          type: array
+          items: { $ref: "#/components/schemas/OrderEvent" }
+
+    OrderList:
+      type: object
+      additionalProperties: false
+      required: [orders]
+      properties:
+        orders:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/Order" }
+
+    WorkspaceCreated:
+      type: object
+      additionalProperties: false
+      required: [workspace_token, expires_at, orders]
+      properties:
+        workspace_token: { type: string }
+        expires_at: { type: string, format: date-time }
+        orders:
+          type: array
+          minItems: 6
+          maxItems: 6
+          items: { $ref: "#/components/schemas/Order" }
+
+    OrderCreate:
+      type: object
+      additionalProperties: false
+      required: [client_ref, variant_id, payment_method]
+      properties:
+        client_ref:
+          type: string
+          format: uuid
+          description: Made by the browser once per order, so a repeated request cannot create a second order
+        variant_id: { type: string, maxLength: 40 }
+        payment_method: { $ref: "#/components/schemas/PaymentMethod" }
+
+    Message:
+      type: object
+      additionalProperties: false
+      required: [text, shopper_url, whatsapp_url]
+      properties:
+        text: { type: string }
+        shopper_url: { type: string }
+        whatsapp_url:
+          type: string
+          pattern: "^https://wa\\.me/\\?text="
+
+    StoreDecision:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action: { type: string, enum: [release, cancel] }
+
+    Settings:
+      type: object
+      additionalProperties: false
+      required: [answer_window_minutes, no_answer_action, hold_min_total_inr, rto_cost_inr]
+      properties:
+        answer_window_minutes:
+          type: integer
+          minimum: 5
+          maximum: 10080
+          description: How long a held order waits for the shopper
+        no_answer_action:
+          type: string
+          enum: [keep, release, cancel]
+          description: "`keep` leaves the order held and flags it"
+        hold_min_total_inr:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+          description: Cash-on-delivery orders below this total are sent without asking
+        rto_cost_inr:
+          type: integer
+          minimum: 0
+          maximum: 10000
+          description: What one refused parcel costs this store; used only for `avoided_cost_inr`
+
+    Summary:
+      type: object
+      additionalProperties: false
+      required:
+        - on_hold
+        - released
+        - cancelled
+        - needs_attention
+        - messages_sent
+        - answered
+        - answer_rate
+        - median_minutes_to_answer
+        - swaps
+        - dispatches_avoided
+        - avoided_cost_inr
+        - rto_cost_inr
+        - live_tryons
+        - demo_data
+      properties:
+        on_hold: { type: integer, minimum: 0 }
+        released: { type: integer, minimum: 0 }
+        cancelled: { type: integer, minimum: 0 }
+        needs_attention: { type: integer, minimum: 0 }
+        messages_sent: { type: integer, minimum: 0 }
+        answered: { type: integer, minimum: 0 }
+        answer_rate: { type: [number, "null"], minimum: 0, maximum: 1 }
+        median_minutes_to_answer: { type: [number, "null"], minimum: 0 }
+        swaps: { type: integer, minimum: 0 }
+        dispatches_avoided: { type: integer, minimum: 0 }
+        avoided_cost_inr: { type: integer, minimum: 0 }
+        rto_cost_inr: { type: integer, minimum: 0 }
+        live_tryons: { type: integer, minimum: 0 }
+        demo_data: { type: boolean, enum: [true] }
+
+    LiveReason:
+      type: [string, "null"]
+      enum: ["off", order_cap, workspace_cap, daily_cap, no_credits, engine_down, null]
+
+    TryOnStatus:
+      type: string
+      enum: [queued, rendering, ready, failed, deleted]
+
+    ShopperOption:
+      type: object
+      additionalProperties: false
+      required: [variant_id, color_name, color_hex, picture, sample, tryon]
+      properties:
+        variant_id: { type: string }
+        color_name: { type: string }
+        color_hex: { type: string, pattern: "^#[0-9A-F]{6}$" }
+        picture:
+          description: The best picture we can stand behind for this colour
+          $ref: "#/components/schemas/Picture"
+        sample:
+          description: The same garment on an example shopper, for people who keep their photo to themselves
+          anyOf: [{ $ref: "#/components/schemas/Picture" }, { type: "null" }]
+        tryon:
+          anyOf:
+            - type: object
+              additionalProperties: false
+              required: [id, status]
+              properties:
+                id: { type: string, format: uuid }
+                status: { $ref: "#/components/schemas/TryOnStatus" }
+            - type: "null"
+
+    ShopperOrder:
+      type: object
+      additionalProperties: false
+      required:
+        - number
+        - store_name
+        - first_name
+        - status
+        - attention
+        - payment_method
+        - total_inr
+        - hold_until
+        - address
+        - product
+        - ordered_variant_id
+        - current_variant_id
+        - options
+        - photo
+        - live_tryon
+        - can_answer
+        - consent
+      properties:
+        number: { type: integer, minimum: 1001 }
+        store_name: { type: string }
+        first_name: { type: string }
+        status: { $ref: "#/components/schemas/OrderStatus" }
+        attention: { $ref: "#/components/schemas/Attention" }
+        payment_method: { $ref: "#/components/schemas/PaymentMethod" }
+        total_inr: { type: integer, minimum: 1 }
+        hold_until: { type: [string, "null"], format: date-time }
+        address:
+          type: object
+          additionalProperties: false
+          required: [line, city]
+          properties:
+            line: { type: string }
+            city: { type: string }
+        product: { $ref: "#/components/schemas/ProductName" }
+        ordered_variant_id: { type: string }
+        current_variant_id: { type: string }
+        options:
+          type: array
+          description: The ordered colour first, then the other colours in stock
+          minItems: 1
+          maxItems: 2
+          items: { $ref: "#/components/schemas/ShopperOption" }
+        photo:
+          anyOf:
+            - { $ref: "#/components/schemas/PhotoState" }
+            - { type: "null" }
+        live_tryon:
+          type: object
+          additionalProperties: false
+          required: [available, reason, needs_code, remaining]
+          properties:
+            available: { type: boolean }
+            reason: { $ref: "#/components/schemas/LiveReason" }
+            needs_code:
+              type: boolean
+              description: The first photo needs the access code from the testing instructions
+            remaining:
+              type: integer
+              minimum: 0
+              description: Smallest of what the order, the workspace, the day and the known credits still allow
+        can_answer: { type: boolean }
+        consent: { $ref: "#/components/schemas/Consent" }
+
+    Consent:
+      type: object
+      additionalProperties: false
+      required: [version, text]
+      properties:
+        version: { type: string }
+        text:
+          type: string
+          description: Show this text unchanged next to the checkbox
+
+    PhotoState:
+      type: object
+      additionalProperties: false
+      required: [delete_after]
+      properties:
+        delete_after: { type: string, format: date-time }
+
+    PhotoForm:
+      type: object
+      required: [file, consent, adult, consent_version]
+      properties:
+        file:
+          type: string
+          contentMediaType: application/octet-stream
+          description: JPEG, PNG or WebP, at most 4 MB, short side at least 400 px
+        consent: { type: string, enum: ["true"] }
+        adult: { type: string, enum: ["true"] }
+        consent_version: { type: string, maxLength: 20 }
+        access_code:
+          type: string
+          maxLength: 128
+          description: Needed when `live_tryon.needs_code` is true
+
+    PhotoAccepted:
+      type: object
+      additionalProperties: false
+      required: [photo, tryon]
+      properties:
+        photo: { $ref: "#/components/schemas/PhotoState" }
+        tryon: { $ref: "#/components/schemas/TryOn" }
+
+    TryOnCreate:
+      type: object
+      additionalProperties: false
+      required: [variant_id]
+      properties:
+        variant_id: { type: string, maxLength: 40 }
+
+    TryOn:
+      type: object
+      additionalProperties: false
+      required: [id, variant_id, status, elapsed_ms, poll_after_ms, image, verdict, drift_de00, error]
+      properties:
+        id: { type: string, format: uuid }
+        variant_id: { type: string }
+        status: { $ref: "#/components/schemas/TryOnStatus" }
+        elapsed_ms: { type: integer, minimum: 0 }
+        poll_after_ms:
+          type: [integer, "null"]
+          minimum: 2500
+          maximum: 60000
+        image:
+          anyOf: [{ $ref: "#/components/schemas/ImageRef" }, { type: "null" }]
+        verdict: { $ref: "#/components/schemas/Verdict" }
+        drift_de00:
+          description: Colour distance (CIEDE2000) between the garment photo and the garment in the result
+          type: [number, "null"]
+          minimum: 0
+        error:
+          anyOf:
+            - type: object
+              additionalProperties: false
+              required: [code, message, action]
+              properties:
+                code:
+                  type: string
+                  enum:
+                    - photo-rejected
+                    - garment-unsupported
+                    - engine-error
+                    - no-credits
+                    - engine-failed
+                    - start-timeout
+                    - render-timeout
+                    - result-lost
+                message: { type: string }
+                action: { type: string, enum: [retry, new_photo, none] }
+            - type: "null"
+
+    Verdict:
+      type: [string, "null"]
+      enum: [match, shifted, unmeasured, null]
+
+    Answer:
+      type: object
+      additionalProperties: false
+      required: [answer]
+      properties:
+        answer: { type: string, enum: [send, cancel, address_wrong] }
+        variant_id:
+          type: [string, "null"]
+          maxLength: 40
+          description: Only with `send`. Leave out to keep the ordered colour.
+
+    TryOnEvidence:
+      type: object
+      additionalProperties: false
+      required: [latency, colour, outcomes, updated_at]
+      properties:
+        latency:
+          type: object
+          additionalProperties: false
+          required: [n, excluded, p50_ms, p95_ms, min_ms, max_ms]
+          properties:
+            n: { type: integer, minimum: 0 }
+            excluded: { type: integer, minimum: 0 }
+            p50_ms: { type: [integer, "null"], minimum: 0 }
+            p95_ms: { type: [integer, "null"], minimum: 0 }
+            min_ms: { type: [integer, "null"], minimum: 0 }
+            max_ms: { type: [integer, "null"], minimum: 0 }
+        colour:
+          type: object
+          additionalProperties: false
+          required: [n, median_de00, match, shifted, unmeasured, threshold_de00]
+          properties:
+            n: { type: integer, minimum: 0 }
+            median_de00: { type: [number, "null"], minimum: 0 }
+            match: { type: integer, minimum: 0 }
+            shifted: { type: integer, minimum: 0 }
+            unmeasured: { type: integer, minimum: 0 }
+            threshold_de00: { type: number }
+        outcomes:
+          type: object
+          additionalProperties: false
+          required: [ready, failed]
+          properties:
+            ready: { type: integer, minimum: 0 }
+            failed:
+              type: object
+              description: Count per error code
+              additionalProperties: { type: integer, minimum: 1 }
+        updated_at: { type: [string, "null"], format: date-time }
+
+    StudyStart:
+      type: object
+      additionalProperties: false
+      required: [adult, consent_version]
+      properties:
+        adult: { type: boolean }
+        consent_version: { type: string, maxLength: 20 }
+
+    StudyTrial:
+      type: object
+      additionalProperties: false
+      required: [trial, product_title, color_name, price_inr, message_text, picture]
+      properties:
+        trial: { type: integer, minimum: 1, maximum: 6 }
+        product_title: { type: string }
+        color_name: { type: string }
+        price_inr: { type: integer, minimum: 1 }
+        message_text: { type: string }
+        picture:
+          anyOf: [{ $ref: "#/components/schemas/ImageRef" }, { type: "null" }]
+
+    StudySession:
+      type: object
+      additionalProperties: false
+      required: [session_token, answered, trials]
+      properties:
+        session_token: { type: string }
+        answered:
+          type: array
+          maxItems: 6
+          items: { type: integer, minimum: 1, maximum: 6 }
+        trials:
+          type: array
+          minItems: 6
+          maxItems: 6
+          items: { $ref: "#/components/schemas/StudyTrial" }
+
+    StudyAnswer:
+      type: object
+      additionalProperties: false
+      required: [trial, decision, sureness, elapsed_ms]
+      properties:
+        trial: { type: integer, minimum: 1, maximum: 6 }
+        decision: { type: string, enum: [send, swap, cancel] }
+        sureness:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: How sure are you that you would accept and pay for this parcel at your door?
+        elapsed_ms: { type: integer, minimum: 0, maximum: 3600000 }
+
+    StudyArm:
+      type: object
+      additionalProperties: false
+      required: [answers, send, swap, cancel, mean_sureness]
+      properties:
+        answers: { type: integer, minimum: 0 }
+        send: { type: integer, minimum: 0 }
+        swap: { type: integer, minimum: 0 }
+        cancel: { type: integer, minimum: 0 }
+        mean_sureness: { type: [number, "null"], minimum: 1, maximum: 7 }
+
+    StudyResults:
+      type: object
+      additionalProperties: false
+      required: [ready, consent, people_started, people_completed, arms, comparisons, enough_people]
+      properties:
+        ready:
+          type: boolean
+          description: False until the study's garments all have a recorded try-on with the right colour
+        consent: { $ref: "#/components/schemas/Consent" }
+        people_started: { type: integer, minimum: 0 }
+        people_completed: { type: integer, minimum: 0 }
+        arms:
+          type: object
+          additionalProperties: false
+          required: [text, listing, worn]
+          properties:
+            text: { $ref: "#/components/schemas/StudyArm" }
+            listing: { $ref: "#/components/schemas/StudyArm" }
+            worn: { $ref: "#/components/schemas/StudyArm" }
+        comparisons:
+          type: array
+          maxItems: 2
+          items:
+            type: object
+            additionalProperties: false
+            required: [a, b, mean_difference, ci95, people]
+            properties:
+              a: { type: string, enum: [worn] }
+              b: { type: string, enum: [listing, text] }
+              mean_difference:
+                type: number
+                description: Mean over people of their own average sureness for `a` minus `b`
+              ci95:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items: { type: number }
+              people: { type: integer, minimum: 10 }
+        enough_people: { type: boolean }
+
+    SweepReport:
+      type: object
+      additionalProperties: false
+      required: [images_deleted, workspaces_deleted, uploads_deleted, rules_applied, advanced, duration_ms]
+      properties:
+        images_deleted: { type: integer, minimum: 0 }
+        workspaces_deleted: { type: integer, minimum: 0 }
+        uploads_deleted: { type: integer, minimum: 0 }
+        rules_applied: { type: integer, minimum: 0 }
+        advanced: { type: integer, minimum: 0 }
+        duration_ms: { type: integer, minimum: 0 }

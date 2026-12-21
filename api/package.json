@@ -1,0 +1,14 @@
+{
+  "name": "seethensend-api-contract",
+  "private": true,
+  "description": "Lint the SeeThenSend OpenAPI contract",
+  "type": "module",
+  "scripts": {
+    "lint": "redocly lint openapi.yaml && spectral lint openapi.yaml --fail-severity=warn"
+  },
+  "devDependencies": {
+    "@redocly/cli": "^2.0.0",
+    "@stoplight/spectral-cli": "^6.15.0",
+    "@stoplight/spectral-owasp-ruleset": "^2.0.1"
+  }
+}

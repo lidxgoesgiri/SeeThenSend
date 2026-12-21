@@ -1,0 +1,115 @@
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
+
+__all__ = ["Settings", "current", "load", "problems", "replace"]
+
+VERSION, API = "0.1.0", "/api/v1"
+CONSENT_VERSION, EXPERIMENT_CONSENT_VERSION = "2026-12-22", "2026-12-22"
+
+WORKSPACE_TTL_DAYS, WORKSPACE_TOUCH_MINUTES = 14, 10
+MAX_ORDERS_PER_WORKSPACE = 50
+MAX_WORKSPACES, MAX_WORKSPACES_PER_HOUR, MAX_SESSIONS_PER_HOUR = 5000, 600, 1000
+
+UPLOAD_MAX_BYTES = 4 * 1024 * 1024  # below Vercel's 4.5 MB body limit
+PHOTO_MAX_PIXELS = 40_000_000
+PHOTO_LONG_SIDE, PHOTO_MIN_SHORT_SIDE, PHOTO_JPEG_QUALITY = 1600, 400, 88
+PHOTO_TTL_DAYS, PHOTO_TTL_AFTER_ANSWER_HOURS = 7, 24
+IMAGE_URL_TTL_S = 600
+RESULT_MAX_BYTES, SERVE_MAX_BYTES = 8 * 1024 * 1024, 4 * 1024 * 1024
+
+TRYON_MAX_PER_ORDER, TRYON_MAX_PER_WORKSPACE_DAY, TRYON_MAX_ROWS_PER_ORDER = 2, 2, 6
+POLL_BASE_S, POLL_PER_INFLIGHT_S = 2.5, 1.2  # keeps the account at or below 50 polls a minute; its limit is 60
+WORK_LEASE_S = 60  # equals the function's maxDuration
+QUEUE_GIVE_UP_S, SLOW_AFTER_S, SLOW_POLL_S, RENDER_GIVE_UP_S, RESULT_GIVE_UP_S = 180, 180, 15, 600, 3600
+RETRY_S = 10
+EVIDENCE_MAX_POLL_GAP_MS, EVIDENCE_MAX_POLL_GAP_SHARE = 5000, 0.10
+
+DRIFT_MAX_DE00, ZONE_CHANGE_DE76, ZONE_MIN_SHARE, CLUSTER_MIN_SHARE = 8.0, 12.0, 0.03, 0.10
+EXPERIMENT_TRIALS, EXPERIMENT_MIN_PEOPLE = 6, 10
+
+_HOSTED = ("VERCEL", "RENDER", "FLY_APP_NAME", "RAILWAY_ENVIRONMENT", "K_SERVICE")
+_LOCAL = {  # never used when hosted: a public default secret would let anyone forge a token
+    "DATABASE_URL": "postgresql://postgres:postgres@127.0.0.1:5433/sts",
+    "HMAC_SECRET": "dev-only-secret",
+    "CLOTHSY_MODE": "mock",
+    "CRON_SECRET": "dev-cron-secret",
+    "PUBLIC_APP_URL": "http://localhost:3000",
+    "ALLOWED_ORIGINS": "http://localhost:3000",
+}
+
+
+@dataclass(frozen=True)
+class Settings:
+    hosted: bool
+    database_url: str = field(repr=False)
+    hmac_secret: str = field(repr=False)
+    cron_secret: str = field(repr=False)
+    proxy_secret: str = field(repr=False)
+    clothsy_api_key: str = field(repr=False)
+    live_access_code: str = field(repr=False)
+    clothsy_mode: str
+    live_daily_cap: int
+    public_app_url: str
+    allowed_origins: tuple[str, ...]
+
+
+def load(env: Mapping[str, str]) -> Settings:
+    hosted = any(env.get(name) for name in _HOSTED)
+    defaults = {} if hosted else _LOCAL
+
+    def get(name: str) -> str:
+        return (env.get(name) or defaults.get(name, "")).strip()
+
+    cap = env.get("LIVE_DAILY_CAP") or "4"
+    return Settings(
+        hosted=hosted,
+        database_url=get("DATABASE_URL"),
+        hmac_secret=get("HMAC_SECRET"),
+        cron_secret=get("CRON_SECRET"),
+        proxy_secret=get("PROXY_SECRET"),
+        clothsy_api_key=get("CLOTHSY_API_KEY"),
+        live_access_code=get("LIVE_ACCESS_CODE"),
+        clothsy_mode=get("CLOTHSY_MODE"),
+        live_daily_cap=int(cap) if cap.isdecimal() else -1,
+        public_app_url=get("PUBLIC_APP_URL").rstrip("/"),
+        allowed_origins=tuple(o.strip() for o in get("ALLOWED_ORIGINS").split(",") if o.strip()),
+    )
+
+
+def problems(s: Settings) -> list[str]:
+    """What stops this configuration from running. Names variables, never their values."""
+    found = []
+    if s.clothsy_mode not in ("live", "mock", "off"):
+        found.append("CLOTHSY_MODE must be live, mock or off")
+    if s.live_daily_cap < 0:
+        found.append("LIVE_DAILY_CAP must be a whole number")
+    if s.clothsy_mode == "live":
+        if not s.clothsy_api_key:
+            found.append("CLOTHSY_API_KEY is needed when CLOTHSY_MODE is live")
+        if len(s.live_access_code) < 12:
+            found.append("LIVE_ACCESS_CODE needs 12 or more characters when CLOTHSY_MODE is live")
+    if s.proxy_secret and len(s.proxy_secret) < 32:
+        found.append("PROXY_SECRET needs 32 or more characters")
+    if s.hosted:
+        if len(s.hmac_secret) < 32:
+            found.append("HMAC_SECRET needs 32 or more characters")
+        if len(s.cron_secret) < 16:
+            found.append("CRON_SECRET needs 16 or more characters")
+        if not s.database_url:
+            found.append("DATABASE_URL is empty")
+        if not s.public_app_url:
+            found.append("PUBLIC_APP_URL is empty")
+        if s.clothsy_mode == "mock":
+            found.append("CLOTHSY_MODE=mock is for local use only")
+    return found
+
+
+_active: Settings | None = None
+
+
+def current() -> Settings:
+    global _active
+    if _active is None:
+        _active = load(os.environ)
+    return _active
