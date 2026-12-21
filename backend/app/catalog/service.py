@@ -149,7 +149,7 @@ def _read(name: str) -> File:
 
 def _recorded(key: str, render: Render) -> File:
     """The evidence rests on these pictures, so each must still be the one that was measured."""
-    if not (render.file and render.verdict and render.latency_ms is not None):
+    if not (render.file and render.verdict and render.rendered_at and render.latency_ms is not None):
         raise ValueError(f"{key} in renders.json is ready but incomplete")
     found = _read(render.file)
     if (found.sha256, found.width, found.height) != (render.sha256, render.width, render.height):
@@ -173,6 +173,7 @@ def _item(p: _Product, v: _Variant, files: Mapping[str, File], renders: Mapping[
             kind="on_model" if person == "model" else "on_sample",
             image=ref,
             note="color_unchecked" if render.verdict == "unmeasured" else None,
+            recorded_at=render.rendered_at,
         )
 
     return Item(

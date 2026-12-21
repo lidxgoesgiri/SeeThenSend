@@ -1,17 +1,27 @@
-"""A real Postgres for tests: migrated once, emptied before every test that uses it."""
+"""A real Postgres for tests: migrated once, emptied before every test that uses it.
+
+`pytest -n 4` runs four workers, and each makes a database of its own."""
 
 import os
 from functools import cache
 
 import psycopg
+from psycopg import sql
 
 from app.platform import migrations
 
-URL = os.getenv("TEST_DATABASE_URL", "postgresql://postgres:postgres@127.0.0.1:5433/sts_test")
+_SHARED = os.getenv("TEST_DATABASE_URL", "postgresql://postgres:postgres@127.0.0.1:5433/sts_test")
+_WORKER = os.getenv("PYTEST_XDIST_WORKER", "")
+URL = f"{_SHARED}_{_WORKER}" if _WORKER else _SHARED
 
 
 @cache
 def prepare() -> None:
+    if _WORKER:
+        with psycopg.connect(_SHARED, autocommit=True) as c:
+            name = URL.rpartition("/")[2]
+            if not c.execute("SELECT 1 FROM pg_database WHERE datname = %s", (name,)).fetchone():
+                c.execute(sql.SQL("CREATE DATABASE {} TEMPLATE template0").format(sql.Identifier(name)))
     with psycopg.connect(URL, autocommit=True) as c:
         name = c.execute("SELECT current_database()").fetchone()[0]
         assert "test" in name, f"refusing to empty {name}: TEST_DATABASE_URL must name a test database"

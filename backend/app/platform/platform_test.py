@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 
@@ -137,6 +138,9 @@ def test_without_the_proxy_secret_only_exempt_paths_answer(api, settings):
     assert problem(api.get("/nope", headers={"X-Proxy-Secret": "wrong"})) == "direct-access"
     assert problem(api.get("/nope", headers={"X-Proxy-Secret": "s" * 32})) == "not-found"
     assert api.get("/health").status_code == 200
+    # Browsers load pictures without the header, so these must get past it.
+    assert problem(api.get(f"/images/{UUID(int=0)}?exp=1&sig=1")) == "not-found"
+    assert problem(api.get("/catalog/images/nope.jpg")) == "not-found"
 
 
 def test_the_visitor_address_is_only_believed_with_the_secret(api, settings, monkeypatch):

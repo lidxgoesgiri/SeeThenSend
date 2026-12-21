@@ -364,7 +364,7 @@ paths:
     post:
       tags: [shopper]
       operationId: addPhoto
-      summary: Add a photo and start a try-on of the ordered colour
+      summary: Add a photo and start a try-on
       description: >-
         The photo is turned upright, made smaller and stripped of metadata before it is stored. Sending the same
         photo again returns the try-on that is already running or ready. A different photo replaces the old one and
@@ -828,7 +828,7 @@ components:
     Picture:
       type: object
       additionalProperties: false
-      required: [kind, image, note]
+      required: [kind, image, note, recorded_at]
       properties:
         kind: { type: string, enum: [on_you, on_model, on_sample, garment] }
         image: { $ref: "#/components/schemas/ImageRef" }
@@ -838,6 +838,10 @@ components:
             shown instead. `color_unchecked`: the colour could not be measured.
           type: [string, "null"]
           enum: [color_shifted, color_unchecked, null]
+        recorded_at:
+          description: When a try-on from the catalogue was made. Null for every other picture.
+          type: [string, "null"]
+          format: date-time
 
     Variant:
       type: object
@@ -906,6 +910,11 @@ components:
         id: { type: string }
         color_name: { type: string }
 
+    Resolution:
+      description: Who decided the order, and how. Null while it waits.
+      type: [string, "null"]
+      enum: [not_held, shopper_send, shopper_cancel, rule_release, rule_cancel, store_release, store_cancel, null]
+
     OrderFields:
       type: object
       description: What `Order` and `OrderDetail` share
@@ -936,9 +945,7 @@ components:
         number: { type: integer, minimum: 1001 }
         status: { $ref: "#/components/schemas/OrderStatus" }
         attention: { $ref: "#/components/schemas/Attention" }
-        resolution:
-          type: [string, "null"]
-          enum: [not_held, shopper_send, shopper_cancel, rule_release, rule_cancel, store_release, store_cancel, null]
+        resolution: { $ref: "#/components/schemas/Resolution" }
         payment_method: { $ref: "#/components/schemas/PaymentMethod" }
         total_inr: { type: integer, minimum: 1 }
         product: { $ref: "#/components/schemas/ProductName" }
@@ -1162,6 +1169,7 @@ components:
         - first_name
         - status
         - attention
+        - resolution
         - payment_method
         - total_inr
         - hold_until
@@ -1180,6 +1188,7 @@ components:
         first_name: { type: string }
         status: { $ref: "#/components/schemas/OrderStatus" }
         attention: { $ref: "#/components/schemas/Attention" }
+        resolution: { $ref: "#/components/schemas/Resolution" }
         payment_method: { $ref: "#/components/schemas/PaymentMethod" }
         total_inr: { type: integer, minimum: 1 }
         hold_until: { type: [string, "null"], format: date-time }
@@ -1252,6 +1261,10 @@ components:
           type: string
           maxLength: 128
           description: Needed when `live_tryon.needs_code` is true
+        variant_id:
+          type: string
+          maxLength: 40
+          description: The colour to try on. Leave it out for the ordered one.
 
     PhotoAccepted:
       type: object

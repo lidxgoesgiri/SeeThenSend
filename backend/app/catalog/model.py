@@ -20,6 +20,7 @@ class Picture(BaseModel):
     kind: Literal["on_you", "on_model", "on_sample", "garment"]
     image: ImageRef
     note: Literal["color_shifted", "color_unchecked"] | None = None
+    recorded_at: datetime | None = None
 
 
 class Variant(BaseModel):

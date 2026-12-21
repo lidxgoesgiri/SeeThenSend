@@ -231,6 +231,17 @@ def test_the_shopper_swaps_the_colour_and_it_is_sent(store):
     assert len(types(store, order)) == 4
 
 
+def test_the_page_says_who_decided(store, time):
+    mine, theirs, late = (store.place() for _ in range(3))
+    assert store.shopper(mine).page()["resolution"] is None
+    store.shopper(mine).answer("send")
+    store.post(f"/store/orders/{theirs['id']}/decision", json={"action": "cancel"})
+    rules(store, no_answer_action="release")
+    time.forward(hours=25)
+    decided = [store.shopper(o).page()["resolution"] for o in (mine, theirs, late)]
+    assert decided == ["shopper_send", "store_cancel", "rule_release"]
+
+
 def test_a_wrong_address_waits_for_the_store_however_long_it_takes(store, time):
     rules(store, no_answer_action="cancel")
     order = store.place()
