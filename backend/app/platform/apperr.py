@@ -61,6 +61,16 @@ def not_found() -> ProblemError:
     return ProblemError("not-found", "This does not exist or is no longer available.")
 
 
+def unauthorized() -> ProblemError:
+    return ProblemError("unauthorized", "This demo store does not exist any more. Start a new one.")
+
+
+def _field(error: dict[str, Any]) -> str:
+    # For broken JSON the location is a position in the text, not a field.
+    path = () if error["type"] == "json_invalid" else error["loc"][1:]
+    return ".".join(map(str, path)) or "body"
+
+
 def install(app: FastAPI) -> None:
     @app.exception_handler(ProblemError)
     async def _problem(_: Request, exc: ProblemError) -> JSONResponse:
@@ -68,9 +78,7 @@ def install(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:
-        errors = [
-            {"field": ".".join(str(p) for p in e["loc"][1:]) or "body", "problem": e["msg"]} for e in exc.errors()
-        ]
+        errors = [{"field": _field(e), "problem": e["msg"]} for e in exc.errors()]
         return ProblemError("invalid-request", "Some fields are missing or wrong.", errors=errors).response()
 
     @app.exception_handler(HTTPException)

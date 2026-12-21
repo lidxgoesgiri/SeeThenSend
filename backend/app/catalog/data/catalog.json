@@ -1,0 +1,47 @@
+{
+  "store_name": "Loom & Lane",
+  "products": [
+    {
+      "id": "kurta",
+      "title": "Festive cotton kurta",
+      "clothsy_title": "Women's straight cotton kurta, long sleeves, knee length",
+      "price_inr": 1299,
+      "variants": [
+        {"id": "kurta-teal", "color_name": "Teal", "color_hex": "#1F6F78", "in_stock": true, "garment": "kurta-teal.jpg", "garment_ai_generated": false},
+        {"id": "kurta-maroon", "color_name": "Maroon", "color_hex": "#7A1F2B", "in_stock": true, "garment": "kurta-maroon.jpg", "garment_ai_generated": false}
+      ]
+    },
+    {
+      "id": "tee",
+      "title": "Everyday crew tee",
+      "clothsy_title": "Women's crew neck cotton T-shirt, short sleeves, hip length",
+      "price_inr": 599,
+      "variants": [
+        {"id": "tee-rust", "color_name": "Rust", "color_hex": "#B5532A", "in_stock": true, "garment": "tee-rust.jpg", "garment_ai_generated": false},
+        {"id": "tee-forest", "color_name": "Forest", "color_hex": "#2F5D3A", "in_stock": true, "garment": "tee-forest.jpg", "garment_ai_generated": false}
+      ]
+    },
+    {
+      "id": "dress",
+      "title": "A-line midi dress",
+      "clothsy_title": "Women's A-line midi dress, short sleeves, below the knee",
+      "price_inr": 1799,
+      "variants": [
+        {"id": "dress-mustard", "color_name": "Mustard", "color_hex": "#C9962B", "in_stock": true, "garment": "dress-mustard.jpg", "garment_ai_generated": false},
+        {"id": "dress-cobalt", "color_name": "Cobalt", "color_hex": "#2F55A4", "in_stock": true, "garment": "dress-cobalt.jpg", "garment_ai_generated": false}
+      ]
+    },
+    {
+      "id": "pullover",
+      "title": "Relaxed knit pullover",
+      "clothsy_title": "Women's relaxed knit pullover, long sleeves, hip length",
+      "price_inr": 1499,
+      "variants": [
+        {"id": "pullover-plum", "color_name": "Plum", "color_hex": "#6B3A6B", "in_stock": true, "garment": "pullover-plum.jpg", "garment_ai_generated": false},
+        {"id": "pullover-sage", "color_name": "Sage", "color_hex": "#8FA58A", "in_stock": true, "garment": "pullover-sage.jpg", "garment_ai_generated": false}
+      ]
+    }
+  ],
+  "people": {"model": "model.jpg", "sample": "sample-shopper.jpg"},
+  "experiment_variants": []
+}

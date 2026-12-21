@@ -139,6 +139,24 @@ def test_without_the_proxy_secret_only_exempt_paths_answer(api, settings):
     assert api.get("/health").status_code == 200
 
 
+def test_the_visitor_address_is_only_believed_with_the_secret(api, settings, monkeypatch):
+    monkeypatch.setattr(config, "WORKSPACES_PER_VISITOR_HOUR", 2)
+    settings(proxy_secret="s" * 32)
+    headers = {"X-Proxy-Secret": "s" * 32, "X-Client-Ip": "203.0.113.7"}
+    for _ in range(2):
+        assert api.post("/workspaces", headers=headers).status_code == 201
+    blocked = api.post("/workspaces", headers=headers)
+    assert problem(blocked) == "rate-limited"
+    assert int(blocked.headers["retry-after"]) == blocked.json()["retry_after"] > 0
+    assert api.post("/workspaces", headers={**headers, "X-Client-Ip": "203.0.113.8"}).status_code == 201
+
+
+def test_visitor_limits_are_off_without_a_proxy_secret(api, monkeypatch):
+    monkeypatch.setattr(config, "WORKSPACES_PER_VISITOR_HOUR", 2)
+    for _ in range(3):
+        assert api.post("/workspaces", headers={"X-Client-Ip": "203.0.113.7"}).status_code == 201
+
+
 # --- tokens ------------------------------------------------------------------------------------------------------
 
 

@@ -5,7 +5,11 @@ from typing import Literal
 from fastapi import APIRouter
 from pydantic import BaseModel
 
+from app.catalog import handler as catalog
+from app.order import handler as store
+from app.order import shopper
 from app.platform import config, db
+from app.workspace import handler as workspace
 
 
 class Health(BaseModel):
@@ -31,5 +35,5 @@ def health() -> Health:
 
 
 api = APIRouter(prefix=config.API)
-for r in (router,):
+for r in (router, catalog.router, workspace.router, store.router, shopper.router):
     api.include_router(r)
