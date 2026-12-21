@@ -8,7 +8,9 @@ from pydantic import BaseModel
 from app.catalog import handler as catalog
 from app.order import handler as store
 from app.order import shopper
+from app.photo import handler as photo
 from app.platform import config, db
+from app.tryon import handler as tryon
 from app.workspace import handler as workspace
 
 
@@ -35,5 +37,5 @@ def health() -> Health:
 
 
 api = APIRouter(prefix=config.API)
-for r in (router, catalog.router, workspace.router, store.router, shopper.router):
+for r in (router, catalog.router, workspace.router, store.router, shopper.router, photo.router, tryon.router):
     api.include_router(r)

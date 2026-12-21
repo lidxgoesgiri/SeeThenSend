@@ -83,7 +83,7 @@ def decide(order: Mapping[str, Any], command: Command, now: datetime) -> Change:
             return Change({"opened_at": now}, (Event("opened", "shopper"),))
         case PrepareMessage():
             if not waiting:
-                raise _resolved(order)
+                raise resolved(order)
             if order["message_sent_at"]:
                 return NOTHING
             return Change({"message_sent_at": now}, (Event("message_sent", "store"),))
@@ -92,7 +92,7 @@ def decide(order: Mapping[str, Any], command: Command, now: datetime) -> Change:
                 return _finish(f"store_{action}", "store", now)
             if order["resolution"] == f"store_{action}":
                 return NOTHING
-            raise _resolved(order)
+            raise resolved(order)
         case Answer():
             return _answer(order, command, now)
 
@@ -114,7 +114,7 @@ def _answer(order: Mapping[str, Any], answer: Answer, now: datetime) -> Change:
     if order["status"] != "on_hold":
         if order["resolution"] == f"shopper_{answer.kind}" and wanted == current:
             return NOTHING  # the same answer again, for example after a lost response
-        raise _resolved(order)
+        raise resolved(order)
     if answer.kind == "address_wrong":
         if order["attention"] == "address":
             return Change(expire_images=True)
@@ -123,7 +123,7 @@ def _answer(order: Mapping[str, Any], answer: Answer, now: datetime) -> Change:
     if answer.kind == "cancel" or wanted == current:
         return done
     if wanted not in answer.offered:
-        raise ProblemError("variant-unavailable", "This colour is not available any more.")
+        raise unavailable()
     swapped = Event("swapped", "shopper", current, wanted)
     return Change({**done.columns, "current_variant_id": wanted}, (swapped, *done.events), expire_images=True)
 
@@ -136,8 +136,12 @@ def _finish(resolution: str, actor: Literal["shopper", "store", "rule"], now: da
     return Change(columns, (Event(status, actor),), expire_images=True)
 
 
-def _resolved(order: Mapping[str, Any]) -> ProblemError:
+def resolved(order: Mapping[str, Any]) -> ProblemError:
     words = "it is on its way" if order["status"] == "released" else "it was cancelled"
     return ProblemError(
         "order-already-resolved", f"This order is already decided: {words}.", order_status=order["status"]
     )
+
+
+def unavailable() -> ProblemError:
+    return ProblemError("variant-unavailable", "This colour is not available any more.")

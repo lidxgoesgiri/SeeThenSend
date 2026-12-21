@@ -13,6 +13,7 @@ Resolution = Literal[
 ]
 PaymentMethod = Literal["cod", "prepaid"]
 VariantId = Annotated[str, Field(max_length=40)]
+TryOnStatus = Literal["queued", "rendering", "ready", "failed", "deleted"]
 
 
 class Request(BaseModel):
@@ -126,13 +127,22 @@ class Address(BaseModel):
     city: str
 
 
+class OptionTryOn(BaseModel):
+    id: UUID
+    status: TryOnStatus
+
+
+class PhotoState(BaseModel):
+    delete_after: datetime
+
+
 class ShopperOption(BaseModel):
     variant_id: str
     color_name: str
     color_hex: str
     picture: Picture
     sample: Picture | None
-    tryon: None = None
+    tryon: OptionTryOn | None
 
 
 class LiveTryOn(BaseModel):
@@ -153,6 +163,7 @@ class ShopperOrder(BaseModel):
     first_name: str
     status: Status
     attention: Attention
+    resolution: Resolution | None
     payment_method: PaymentMethod
     total_inr: int
     hold_until: datetime | None
@@ -161,7 +172,7 @@ class ShopperOrder(BaseModel):
     ordered_variant_id: str
     current_variant_id: str
     options: list[ShopperOption]
-    photo: None = None
+    photo: PhotoState | None
     live_tryon: LiveTryOn
     can_answer: bool
     consent: Consent

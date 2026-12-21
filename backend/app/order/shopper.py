@@ -6,18 +6,23 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request
 
 from app.catalog import service as catalog
+from app.catalog.model import Picture
 from app.order import rules, service
 from app.order.model import (
     Address,
     Consent,
-    LiveTryOn,
+    OptionTryOn,
+    PhotoState,
     ProductName,
     ShopperAnswer,
     ShopperOption,
     ShopperOrder,
 )
+from app.photo import service as photos
 from app.platform import config, ratelimit, signing
 from app.platform.apperr import not_found
+from app.tryon import service as tryons
+from app.tryon.model import TryOn
 
 router = APIRouter(prefix="/shopper")
 
@@ -35,7 +40,7 @@ OrderId = Annotated[UUID, Depends(_holder)]
 
 @router.get("/order")
 def order(order_id: OrderId) -> ShopperOrder:
-    return _page(service.read(order_id))
+    return _page(order_id)
 
 
 @router.post("/open", status_code=204)
@@ -45,25 +50,24 @@ def opened(order_id: OrderId) -> None:
 
 @router.post("/answer")
 def answer(order_id: OrderId, given: ShopperAnswer) -> ShopperOrder:
-    return _page(service.act(order_id, rules.Answer(given.answer, given.variant_id)))
+    service.act(order_id, rules.Answer(given.answer, given.variant_id))
+    return _page(order_id)
 
 
-def _page(o: service.Row) -> ShopperOrder:
+def _page(order_id: UUID) -> ShopperOrder:
+    with service.transaction(order_id) as (c, o, now):
+        photo, live = photos.current(c, order_id, now), tryons.offer(c, o, now)
+        tried = tryons.of_order(c, order_id, now)
     stock = catalog.load()
     ordered = stock.items[o["ordered_variant_id"]]
     others = [i for i in stock.colours_of(ordered.product_id) if i.in_stock and i.id != ordered.id]
-    options = [
-        ShopperOption(
-            variant_id=i.id, color_name=i.color_name, color_hex=i.color_hex, picture=i.best, sample=i.on_sample
-        )
-        for i in (ordered, *others)
-    ]
     return ShopperOrder(
         number=o["number"],
         store_name=stock.store_name,
         first_name=service.first_name(o),
         status=o["status"],
         attention=o["attention"],
+        resolution=o["resolution"],
         payment_method=o["payment_method"],
         total_inr=o["total_inr"],
         hold_until=o["hold_until"],
@@ -71,8 +75,30 @@ def _page(o: service.Row) -> ShopperOrder:
         product=ProductName(id=ordered.product_id, title=ordered.title),
         ordered_variant_id=ordered.id,
         current_variant_id=o["current_variant_id"],
-        options=options,
-        live_tryon=LiveTryOn(available=False, reason="off", needs_code=False, remaining=0),
+        options=[_option(i, tried.get(i.id)) for i in (ordered, *others)],
+        photo=PhotoState(delete_after=photo["expires_at"]) if photo else None,
+        live_tryon=live,
         can_answer=o["status"] == "on_hold",
         consent=Consent(version=config.CONSENT_VERSION, text=config.CONSENT_TEXT),
     )
+
+
+def _option(item: catalog.Item, tryon: TryOn | None) -> ShopperOption:
+    return ShopperOption(
+        variant_id=item.id,
+        color_name=item.color_name,
+        color_hex=item.color_hex,
+        picture=_picture(item, tryon),
+        sample=item.on_sample,
+        tryon=OptionTryOn(id=tryon.id, status=tryon.status) if tryon else None,
+    )
+
+
+def _picture(item: catalog.Item, tryon: TryOn | None) -> Picture:
+    """The shopper herself, unless the garment came out in another colour than the one she would get."""
+    if tryon is None or tryon.image is None:
+        return item.best
+    if tryon.verdict == "shifted":
+        return item.best.model_copy(update={"note": "color_shifted"})
+    note = "color_unchecked" if tryon.verdict == "unmeasured" else None
+    return Picture(kind="on_you", image=tryon.image, note=note)

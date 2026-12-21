@@ -49,6 +49,16 @@ def test_a_recorded_tryon_is_offered_only_when_its_colour_held(api, shelf):
     assert (maroon["on_model"], tee["variants"][0]["on_model"], tee["variants"][1]["on_model"]) == (None, None, None)
 
 
+def test_a_recorded_tryon_says_when_it_was_made(shopper, shelf, time):
+    shelf.record("kurta-teal", rendered_at="2026-12-20T10:00:00Z")
+    teal, maroon = shopper.page()["options"]
+    assert (teal["picture"]["kind"], teal["picture"]["recorded_at"]) == ("on_model", "2026-12-20T10:00:00Z")
+    assert (maroon["picture"]["kind"], maroon["picture"]["recorded_at"]) == ("garment", None)
+    shopper.wait_for(shopper.add_photo().json()["tryon"], time)
+    mine = shopper.page()["options"][0]["picture"]
+    assert (mine["kind"], mine["recorded_at"]) == ("on_you", None)
+
+
 def test_pictures_made_by_a_model_say_so(api, shelf):
     shelf.record("kurta-teal")
     shelf.change("catalog.json", lambda b: b["products"][0]["variants"][1].update(garment_ai_generated=True))
@@ -93,7 +103,8 @@ def test_the_app_does_not_start_with_a_broken_catalogue(shelf, damage):
         bootstrap.create_app()
 
 
-def test_the_app_does_not_start_when_a_recorded_picture_was_changed(shelf):
-    shelf.record("kurta-teal", sha256="f" * 64)
+@pytest.mark.parametrize("damage", [{"sha256": "f" * 64}, {"rendered_at": None}])
+def test_the_app_does_not_start_when_a_recorded_tryon_is_not_what_was_measured(shelf, damage):
+    shelf.record("kurta-teal", **damage)
     with pytest.raises(ValueError, match="kurta-teal--model"):
         bootstrap.create_app()

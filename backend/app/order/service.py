@@ -2,7 +2,8 @@
 
 Lock order, everywhere: the order row first, then anything that hangs on it. Several orders are locked by id."""
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import asdict, replace
 from datetime import datetime, timedelta
 from typing import Any
@@ -12,7 +13,7 @@ from psycopg import Connection, sql
 
 from app.catalog import service as catalog
 from app.order.model import Customer, Order, OrderCreate, PaymentMethod, ProductName, VariantName
-from app.order.rules import Answer, Change, Command, Overdue, decide, opening
+from app.order.rules import Answer, Change, Command, Overdue, decide, opening, unavailable
 from app.platform import clock, config, db, signing
 from app.platform.apperr import ProblemError, not_found, unauthorized
 
@@ -90,31 +91,30 @@ def event_rows(order_id: UUID, change: Change, at: datetime) -> list[Row]:
     return [{"order_id": order_id, "at": at, **asdict(e)} for e in change.events]
 
 
-def act(order_id: UUID, command: Command, workspace_id: UUID | None = None) -> Row:
-    """One command in one transaction. What the waiting rule did just before stays, even if the command is refused."""
+@contextmanager
+def transaction(order_id: UUID, workspace_id: UUID | None = None) -> Iterator[tuple[Connection, Row, datetime]]:
+    """One locked order. What the waiting rule did to it stays even when the body refuses, so refuse before writing."""
     now, refused = clock.now(), None
     with db.tx() as c:
         order = locked(c, order_id, now, workspace_id)
-        if isinstance(command, Answer):
-            colours = catalog.load().colours_of(order["product_id"])
-            command = replace(command, offered=frozenset(i.id for i in colours if i.in_stock))
         try:
-            order = write(c, order, decide(order, command, now), now)
+            yield c, order, now
         except ProblemError as err:
             refused = err
     if refused:
         raise refused
-    return order
 
 
-def read(order_id: UUID, workspace_id: UUID | None = None) -> Row:
-    with db.tx() as c:
-        return locked(c, order_id, clock.now(), workspace_id)
+def act(order_id: UUID, command: Command, workspace_id: UUID | None = None) -> Row:
+    with transaction(order_id, workspace_id) as (c, order, now):
+        if isinstance(command, Answer):
+            colours = catalog.load().colours_of(order["product_id"])
+            command = replace(command, offered=frozenset(i.id for i in colours if i.in_stock))
+        return write(c, order, decide(order, command, now), now)
 
 
 def read_with_events(order_id: UUID, workspace_id: UUID) -> tuple[Row, list[Row]]:
-    with db.tx() as c:
-        order = locked(c, order_id, clock.now(), workspace_id)
+    with transaction(order_id, workspace_id) as (c, order, _):
         events = c.execute(
             "SELECT type, actor, from_variant_id, to_variant_id, at FROM order_event WHERE order_id = %s ORDER BY id",
             (order_id,),
@@ -146,7 +146,7 @@ def create(workspace_id: UUID, wanted: OrderCreate) -> tuple[Row, bool]:
             return locked(c, known["id"], now, workspace_id), False
         item = catalog.load().items.get(wanted.variant_id)
         if item is None or not item.in_stock:
-            raise ProblemError("variant-unavailable", "This colour is not available any more.")
+            raise unavailable()
         placed = c.execute("SELECT count(*) AS n FROM orders WHERE workspace_id = %s", (workspace_id,)).fetchone()
         if placed["n"] >= config.MAX_ORDERS_PER_WORKSPACE:
             raise ProblemError(

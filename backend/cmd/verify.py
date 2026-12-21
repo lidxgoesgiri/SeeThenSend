@@ -14,7 +14,7 @@ CHECKS = {
     "lint": (BACKEND, [*PYTHON, "ruff", "check", "."]),
     "security": (BACKEND, [*PYTHON, "bandit", "-q", "-ll", "-c", "pyproject.toml", "-r", "app", "cmd"]),
     "contract": (BACKEND.parent / "api", [shutil.which("npm") or "npm", "run", "--silent", "lint"]),
-    "tests": (BACKEND, [*PYTHON, "pytest"]),
+    "tests": (BACKEND, [*PYTHON, "pytest", "-n", "4"]),  # every worker has its own database
 }
 
 

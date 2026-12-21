@@ -32,9 +32,9 @@ _HEADERS = {
 }
 
 
-def event(name: str, **fields: Any) -> None:
+def event(name: str, level: int = logging.INFO, **fields: Any) -> None:
     """One JSON log line. Callers pass ids, codes and numbers only: never names, addresses, tokens or photos."""
-    log.info(json.dumps({"event": name, **{k: v for k, v in fields.items() if v is not None}}, default=str))
+    log.log(level, json.dumps({"event": name, **{k: v for k, v in fields.items() if v is not None}}, default=str))
 
 
 class Envelope:

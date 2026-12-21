@@ -10,17 +10,14 @@ from app.order import message, rules, service
 from app.order import summary as summaries
 from app.order.model import Message, Order, OrderCreate, OrderDetail, OrderEvent, OrderList, StoreDecision, Summary
 from app.platform import clock, db
-from app.platform.apperr import not_found
+from app.platform.apperr import path_id
 from app.workspace.service import Owner
 
 router = APIRouter(prefix="/store")
 
 
 def _order_id(order_id: str) -> UUID:
-    try:
-        return UUID(order_id)
-    except ValueError:
-        raise not_found() from None
+    return path_id(order_id)
 
 
 OrderId = Annotated[UUID, Depends(_order_id)]

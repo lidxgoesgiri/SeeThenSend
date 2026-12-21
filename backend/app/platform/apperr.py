@@ -2,6 +2,7 @@
 
 import logging
 from typing import Any
+from uuid import UUID
 
 import psycopg
 from fastapi import FastAPI, Request
@@ -59,6 +60,14 @@ class ProblemError(HTTPException):
 def not_found() -> ProblemError:
     """The same answer for "does not exist", "expired" and "belongs to someone else"."""
     return ProblemError("not-found", "This does not exist or is no longer available.")
+
+
+def path_id(text: str) -> UUID:
+    """An id from an address. A malformed one is as unknown as any other."""
+    try:
+        return UUID(text)
+    except ValueError:
+        raise not_found() from None
 
 
 def unauthorized() -> ProblemError:

@@ -5,8 +5,10 @@ import pytest
 
 from app.catalog import service as catalog
 from app.platform import clock, config, db, ratelimit
+from app.platform import clothsy as engines
 from app.testkit import db as testdb
-from app.testkit.app import Api, Store
+from app.testkit import fake_clothsy
+from app.testkit.app import CODE, Api, Shopper, Store
 from app.testkit.shelf import Shelf
 
 NOON = datetime(2026, 12, 23, 12, 0, tzinfo=UTC)
@@ -67,6 +69,22 @@ def api(database) -> Api:
 def store(api) -> Store:
     """A fresh demo store with its six example orders in `store.orders`."""
     return Store(api)
+
+
+@pytest.fixture
+def clothsy(settings, monkeypatch) -> fake_clothsy.FakeClothsy:
+    """Live try-ons: the real client talks to a stand-in for the service."""
+    fake = fake_clothsy.FakeClothsy()
+    settings(clothsy_mode="live", clothsy_api_key=fake_clothsy.KEY, live_access_code=CODE)
+    monkeypatch.setattr(engines, "_client", lambda key: engines.Client(key, fake.transport))
+    yield fake
+    assert fake.broken_rules == []
+
+
+@pytest.fixture
+def shopper(clothsy, store) -> Shopper:
+    """The shopper of a new order for the teal kurta, while live try-ons are on."""
+    return store.shopper(store.place("kurta-teal"))
 
 
 @pytest.fixture
