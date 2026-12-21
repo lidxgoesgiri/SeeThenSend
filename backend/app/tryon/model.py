@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
@@ -38,3 +39,33 @@ class TryOn(BaseModel):
     verdict: Verdict | None
     drift_de00: float | None
     error: Failure | None
+
+
+class Latency(BaseModel):
+    n: int
+    excluded: int
+    p50_ms: int | None
+    p95_ms: int | None
+    min_ms: int | None
+    max_ms: int | None
+
+
+class Colour(BaseModel):
+    n: int
+    median_de00: float | None
+    match: int
+    shifted: int
+    unmeasured: int
+    threshold_de00: float
+
+
+class Outcomes(BaseModel):
+    ready: int
+    failed: dict[str, int]
+
+
+class TryOnEvidence(BaseModel):
+    latency: Latency
+    colour: Colour
+    outcomes: Outcomes
+    updated_at: datetime | None

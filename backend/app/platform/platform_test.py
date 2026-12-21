@@ -101,9 +101,9 @@ def test_health_answers_503_when_the_database_is_down(api, settings, monkeypatch
     assert problem(api.get("/health")) == "database-unavailable"
 
 
-def test_every_served_operation_is_in_the_contract():
+def test_the_contract_names_exactly_what_is_served():
     served = {(method.upper(), path) for path, item in main_app.openapi()["paths"].items() for method in item}
-    assert served <= contract.operations()
+    assert served == contract.operations()
 
 
 def test_unexpected_errors_are_generic_outside_and_traced_inside(api, monkeypatch, caplog):
@@ -138,6 +138,9 @@ def test_without_the_proxy_secret_only_exempt_paths_answer(api, settings):
     assert problem(api.get("/nope", headers={"X-Proxy-Secret": "wrong"})) == "direct-access"
     assert problem(api.get("/nope", headers={"X-Proxy-Secret": "s" * 32})) == "not-found"
     assert api.get("/health").status_code == 200
+    assert problem(api.get("/evidence/tryons")) == "direct-access"
+    assert api.get("/evidence/tryons", headers={"X-Proxy-Secret": "s" * 32}).status_code == 200
+    assert problem(api.get("/internal/sweep")) == "unauthorized"  # the scheduler has a secret of its own
     # Browsers load pictures without the header, so these must get past it.
     assert problem(api.get(f"/images/{UUID(int=0)}?exp=1&sig=1")) == "not-found"
     assert problem(api.get("/catalog/images/nope.jpg")) == "not-found"

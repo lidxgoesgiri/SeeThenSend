@@ -1,8 +1,12 @@
 """Sliding windows in memory, per instance. shortcut: they reset on a cold start and are not shared between
-instances; every limit that protects credits lives in the database instead."""
+instances; every limit that protects credits or the size of the database is counted there instead."""
 
+import math
 from collections import defaultdict, deque
+from datetime import timedelta
 from threading import Lock
+
+from psycopg import Connection, sql
 
 from app.platform import clock
 from app.platform.apperr import ProblemError
@@ -47,3 +51,13 @@ def hit(bucket: str, key: str | None, limit: int, window_s: int = 3600) -> None:
         q = _hits[bucket, key]
         _full(q, limit, window_s, now)
         q.append(now)
+
+
+def everyone(c: Connection, table: str, limit: int) -> None:
+    """Refuse when all visitors together added this many rows to the table within an hour."""
+    now, hour = clock.now(), timedelta(hours=1)
+    query = sql.SQL("SELECT count(*) AS n, min(created_at) AS oldest FROM {} WHERE created_at > %s")
+    recent = c.execute(query.format(sql.Identifier(table)), (now - hour,)).fetchone()
+    if recent["n"] >= limit:
+        wait = math.ceil((recent["oldest"] + hour - now).total_seconds())
+        raise ProblemError("rate-limited", "Many people are here right now. Please come back later.", retry_after=wait)

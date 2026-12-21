@@ -1,6 +1,5 @@
 """One private demo store per visitor. Whoever holds the token is the store."""
 
-import math
 from datetime import datetime, timedelta
 from typing import Annotated, Any
 from uuid import UUID
@@ -9,11 +8,11 @@ from fastapi import Depends, Request
 
 from app.order import service as orders
 from app.platform import clock, config, db, ratelimit, signing
-from app.platform.apperr import ProblemError, unauthorized
+from app.platform.apperr import unauthorized
 from app.workspace import seed
 from app.workspace.model import Settings
 
-_HOUR, _TTL = timedelta(hours=1), timedelta(days=config.WORKSPACE_TTL_DAYS)
+_TTL = timedelta(days=config.WORKSPACE_TTL_DAYS)
 _TOUCH = timedelta(minutes=config.WORKSPACE_TOUCH_MINUTES)
 
 
@@ -41,14 +40,7 @@ Owner = Annotated[UUID, Depends(_owner)]
 def create() -> tuple[UUID, datetime, list[orders.Row]]:
     now = clock.now()
     with db.tx() as c:
-        recent = c.execute(
-            "SELECT count(*) AS n, min(created_at) AS oldest FROM workspace WHERE created_at > %s", (now - _HOUR,)
-        ).fetchone()
-        if recent["n"] >= config.MAX_WORKSPACES_PER_HOUR:
-            wait = math.ceil((recent["oldest"] + _HOUR - now).total_seconds())
-            raise ProblemError(
-                "rate-limited", "Many people are trying the demo. Please come back later.", retry_after=max(wait, 1)
-            )
+        ratelimit.everyone(c, "workspace", config.MAX_WORKSPACES_PER_HOUR)
         # A full server drops the store that was not used for the longest time instead of turning a visitor away.
         c.execute(
             "DELETE FROM workspace WHERE id IN (SELECT id FROM workspace ORDER BY expires_at"
@@ -60,6 +52,17 @@ def create() -> tuple[UUID, datetime, list[orders.Row]]:
         ).fetchone()
         seed.fill(c, made, now)
         return made["id"], made["expires_at"], orders.board(c, made["id"], now)
+
+
+def drop_expired(limit: int) -> int:
+    """Delete stores that nobody used for two weeks, with everything in them."""
+    with db.tx() as c:
+        # The time is compared twice, because a store may come back into use while this waits for its row.
+        return c.execute(
+            "DELETE FROM workspace WHERE expires_at <= %(now)s AND id IN"
+            " (SELECT id FROM workspace WHERE expires_at <= %(now)s ORDER BY expires_at LIMIT %(limit)s)",
+            {"now": clock.now(), "limit": limit},
+        ).rowcount
 
 
 def settings(workspace_id: UUID) -> dict[str, Any]:

@@ -1,0 +1,81 @@
+from statistics import median
+
+from app.platform import config
+
+
+def evidence(api) -> dict:
+    r = api.get("/evidence/tryons")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_without_tryons_there_are_no_numbers(api, shelf):
+    assert evidence(api) == {
+        "latency": {"n": 0, "excluded": 0, "p50_ms": None, "p95_ms": None, "min_ms": None, "max_ms": None},
+        "colour": {"n": 0, "median_de00": None, "match": 0, "shifted": 0, "unmeasured": 0, "threshold_de00": 8.0},
+        "outcomes": {"ready": 0, "failed": {}},
+        "updated_at": None,
+    }
+
+
+def test_recorded_and_live_tryons_count_together_and_failures_are_not_hidden(api, shelf, shopper, clothsy, time):
+    shelf.record("kurta-teal", latency_ms=20_000, drift_de00=1.0)
+    shelf.record("kurta-maroon", latency_ms=21_000, drift_de00=2.0)
+    shelf.record("tee-rust", latency_ms=22_000, drift_de00=3.0)
+    shelf.record("tee-forest", latency_ms=23_000, drift_de00=14.2, verdict="shifted")
+    shelf.record("dress-mustard", latency_ms=24_000, verdict="unmeasured")
+    shelf.record("dress-cobalt", status="failed", error_code="engine-failed")
+    shelf.record(
+        "pullover-plum", latency_ms=25_000, drift_de00=4.0, earlier_failures=["engine-failed", "photo-rejected"]
+    )
+    shelf.record("pullover-sage", status="pending", earlier_failures=["photo-rejected"])
+    live = shopper.wait_for(shopper.add_photo().json()["tryon"], time)
+    clothsy.outcome = "failed"
+    assert shopper.wait_for(shopper.try_on("kurta-maroon").json(), time)["status"] == "failed"
+
+    assert evidence(api) == {
+        "latency": {
+            "n": 7,
+            "excluded": 0,
+            "p50_ms": 22_000,
+            "p95_ms": 24_700,
+            "min_ms": live["elapsed_ms"],
+            "max_ms": 25_000,
+        },
+        "colour": {
+            "n": 6,
+            "median_de00": round(median([1.0, 2.0, 3.0, 14.2, 4.0, live["drift_de00"]]), 2),
+            "match": 5,
+            "shifted": 1,
+            "unmeasured": 1,
+            "threshold_de00": config.DRIFT_MAX_DE00,
+        },
+        "outcomes": {"ready": 7, "failed": {"engine-failed": 3, "photo-rejected": 2}},
+        "updated_at": time.now.isoformat().replace("+00:00", "Z"),
+    }
+
+
+def test_a_time_that_is_known_too_roughly_is_counted_but_not_used(api, shelf):
+    shelf.record("kurta-teal", latency_ms=21_000, poll_gap_ms=5_000)
+    shelf.record("kurta-maroon", latency_ms=30_000, poll_gap_ms=5_001)
+    shelf.record("tee-rust", latency_ms=300_000, poll_gap_ms=30_000)  # a slow one, which was asked less often
+    shelf.record("tee-forest", latency_ms=300_000, poll_gap_ms=30_001)
+    shelf.record("dress-cobalt", latency_ms=20_000, poll_gap_ms=None)
+    found = evidence(api)
+    assert found["latency"] == {
+        "n": 2,
+        "excluded": 3,
+        "p50_ms": None,  # two are too few for a percentile
+        "p95_ms": None,
+        "min_ms": 21_000,
+        "max_ms": 300_000,
+    }
+    assert (found["colour"]["n"], found["outcomes"]["ready"]) == (5, 5)
+
+
+def test_the_numbers_stay_when_the_store_is_gone(api, shelf, shopper, time):
+    shopper.wait_for(shopper.add_photo().json()["tryon"], time)
+    before = evidence(api)
+    time.forward(days=15)
+    assert api.as_(config.current().cron_secret).get("/internal/sweep").json()["workspaces_deleted"] == 1
+    assert (before["outcomes"]["ready"], evidence(api)) == (1, before)

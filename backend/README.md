@@ -46,5 +46,34 @@ and each makes its own database next to that one (`sts_test_gw0` and so on).
 5. **Everything is deleted** 24 hours after she answers, 7 days after the upload at the latest, or at once when she asks.
    Private pictures open only through a signed link that works for 10 minutes.
 
-The time of a try-on is counted from the moment the photo is stored to the moment the checked result is stored. It
-includes the pause between two questions to Clothsy, so the real time is a little shorter, never longer.
+## What happens although nobody asks
+
+Vercel calls `GET /api/v1/internal/sweep` every 15 minutes ([vercel.json](vercel.json)) and identifies itself with
+`CRON_SECRET`. One run
+
+- deletes pictures whose time is over, stores that nobody used for 14 days, and upload ids that Clothsy has forgotten,
+- applies the store's waiting rule to orders that got no answer,
+- asks how many credits are left, and
+- moves up to five try-ons on whose shoppers have closed the page.
+
+Every step can be repeated, and one that fails does not stop the others. A late sweep shows nobody an expired picture:
+its link stops working on time anyway. To run it by hand:
+
+```sh
+curl -H "Authorization: Bearer dev-cron-secret" http://127.0.0.1:8000/api/v1/internal/sweep
+```
+
+## Where the numbers come from
+
+`GET /api/v1/evidence/tryons` puts the recorded try-ons of the catalogue and the live ones of shoppers together. Failures
+are counted, and the mock engine is not.
+
+- **Time** runs from the request to the moment the checked result is stored. It includes the pause between two questions
+  to Clothsy, so the real time is a little shorter, never longer. When that pause was above 5 seconds and above 10% of the
+  whole time, the try-on is counted as `excluded` instead.
+- **Colour** is the difference between the product picture and the garment in the result (CIEDE2000). Up to 8.0 counts as
+  the same colour.
+- Below five samples there is no percentile and no median.
+
+`GET /api/v1/experiment/results` holds the results of a small study with pretend orders. What it measures, and when it
+stops, was written down before the first answer: [protocol](../docs/experiment-protocol.md).

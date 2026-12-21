@@ -14,6 +14,7 @@ try-on API.
 |---|---|
 | [`api/`](api/openapi.yaml) | The OpenAPI 3.1 contract. It is changed first; tests check every response against it. |
 | [`backend/`](backend/README.md) | FastAPI service with Postgres |
+| [`docs/`](docs/experiment-protocol.md) | The protocol of a small study: are people surer about a parcel after seeing the garment worn? |
 
 ## Earlier work
 

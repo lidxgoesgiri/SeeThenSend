@@ -1,6 +1,7 @@
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 
 __all__ = ["Settings", "current", "load", "problems", "replace"]
 
@@ -13,11 +14,15 @@ CONSENT_TEXT = (  # a new text needs a new version, because the version is store
     " delete them here at any time. Database backups may keep a copy for a short time after that. Clothsy AI keeps its"
     " own copy for up to 35 days."
 )
+EXPERIMENT_CONSENT_TEXT = (  # the same rule: every answer belongs to the text that was shown
+    "This is a short study with six pretend orders. Nothing is bought or sent. I am 18 or older. My answers are"
+    " anonymous and will be published only as totals. I can stop at any time by closing this page."
+)
 
 WORKSPACE_TTL_DAYS, WORKSPACE_TOUCH_MINUTES = 14, 10
 MAX_ORDERS_PER_WORKSPACE = 50
 MAX_WORKSPACES, MAX_WORKSPACES_PER_HOUR, MAX_SESSIONS_PER_HOUR = 5000, 600, 1000
-WORKSPACES_PER_VISITOR_HOUR, REQUESTS_PER_TOKEN_MINUTE = 20, 120
+WORKSPACES_PER_VISITOR_HOUR, STUDY_SESSIONS_PER_VISITOR_HOUR, REQUESTS_PER_TOKEN_MINUTE = 20, 30, 120
 
 UPLOAD_MAX_BYTES = 4 * 1024 * 1024  # below Vercel's 4.5 MB body limit
 PHOTO_MAX_PIXELS = 40_000_000
@@ -38,6 +43,7 @@ EVIDENCE_MAX_POLL_GAP_MS, EVIDENCE_MAX_POLL_GAP_SHARE = 5000, 0.10
 
 DRIFT_MAX_DE00, ZONE_CHANGE_DE76, ZONE_MIN_SHARE, CLUSTER_MIN_SHARE = 8.0, 12.0, 0.03, 0.10
 EXPERIMENT_TRIALS, EXPERIMENT_MIN_PEOPLE = 6, 10
+EXPERIMENT_ENDS_AT = datetime(2026, 12, 29, 12, tzinfo=UTC)  # chosen before the first answer, so results cannot move it
 
 _HOSTED = ("VERCEL", "RENDER", "FLY_APP_NAME", "RAILWAY_ENVIRONMENT", "K_SERVICE")
 _LOCAL = {  # never used when hosted: a public default secret would let anyone forge a token
