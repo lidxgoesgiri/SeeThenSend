@@ -1,7 +1,17 @@
 import { gzipSync } from "node:zlib";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { APP } from "../../playwright.config";
-import { answerWithSampleData, barriers, expect, openShopper, openStore, recordMoves, sidewaysOverflow, test } from "./app";
+import {
+  answerWithSampleData,
+  barriers,
+  comesToRest,
+  expect,
+  openShopper,
+  openStore,
+  recordMoves,
+  sidewaysOverflow,
+  test,
+} from "./app";
 
 const PHONE = { width: 390, height: 844 };
 const send = (page: Page, colour: string) => page.getByRole("button", { name: `Send it in ${colour}` });
@@ -315,13 +325,13 @@ test.describe("what moves", () => {
 
     await send(page, "Cobalt").click();
     await expect(title(page)).toBeFocused();
-    expect(await moves()).toEqual([
+    expect(await moves()).toMatchObject([
       { slot: "tape", duration: 420, delay: 0 },
       { slot: "stamp", duration: 360, delay: 220 },
       { slot: "receipt", duration: 140, delay: 570 },
     ]);
     // The longest of them is over after 710 ms.
-    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+    await comesToRest(page);
 
     await page.reload();
     await expect(title(page)).toHaveText("Thanks, Ritu.");

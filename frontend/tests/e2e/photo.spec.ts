@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { Schema } from "../../lib/api/client";
-import { answerWithSampleData, barriers, expect, openShopper, recordMoves, sidewaysOverflow, test } from "./app";
+import { answerWithSampleData, barriers, expect, movesOf, openShopper, recordMoves, sidewaysOverflow, test } from "./app";
 import { recordUploads, takePhoto } from "./camera";
 
 type TryOn = Schema<"TryOn">;
@@ -344,7 +344,7 @@ test.describe("what moves", () => {
     await expect(page.locator("[data-slot^=flap]")).toHaveCount(0);
 
     const made = await moves();
-    const of = (slot: string) => made.filter((move) => move.slot === slot).map(({ duration, delay }) => [duration, delay]);
+    const of = (slot: string) => movesOf(made, slot);
     expect(of("making-garment")).toEqual([[620, 0]]);
     expect(of("making-plus")).toEqual([[260, 380]]);
     const answers = questions.filter(({ answer }) => answer.poll_after_ms !== null).length;

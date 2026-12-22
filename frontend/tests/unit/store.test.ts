@@ -1,6 +1,17 @@
 import { describe, expect, test } from "vitest";
 import type { Schema } from "@/lib/api/client";
-import { awaitsAnswer, groupOf, inOrder, phoneShows, shopperToken } from "@/lib/store";
+import {
+  awaitsAnswer,
+  boardAddress,
+  firstToOpen,
+  groupOf,
+  inOrder,
+  orderIn,
+  phoneShows,
+  shopperToken,
+  stateOf,
+  tabIn,
+} from "@/lib/store";
 
 type Order = Pick<Schema<"Order">, "number" | "status" | "attention" | "message_sent_at" | "opened_at">;
 
@@ -58,4 +69,36 @@ describe("what is on the shopper's phone", () => {
 
 test("the token is what stands behind the #", () => {
   expect(shopperToken("https://seethensend.example/o#order.4f1c.x9")).toBe("order.4f1c.x9");
+});
+
+test("the address says which orders are listed and which one is open", () => {
+  expect(boardAddress(null, "all")).toBe("/store");
+  expect(boardAddress(null, "your-turn")).toBe("/store?tab=your-turn");
+  expect(boardAddress("a1", "all")).toBe("/store/orders/a1");
+  expect(boardAddress("a1", "done")).toBe("/store/orders/a1?tab=done");
+  expect(orderIn("/store/orders/a1")).toBe("a1");
+  expect(orderIn("/store")).toBeNull();
+  expect([tabIn("done"), tabIn(null), tabIn("nonsense")]).toEqual(["done", "all", "all"]);
+});
+
+test("the board opens the first order that still needs its message, or else the first one in the list", () => {
+  const waiting = order({ number: 1005, message_sent_at: sent });
+  const flagged = order({ number: 1007, message_sent_at: sent, attention: "address" });
+  expect(firstToOpen([waiting, flagged, order()])?.number).toBe(1006);
+  expect(firstToOpen([waiting, flagged])?.number).toBe(1007);
+  expect(firstToOpen([])).toBeUndefined();
+});
+
+test("two readings of an order differ when something the store or the shopper did is in only one of them", () => {
+  const reading = { ...order(), resolution: null, current_variant: { id: "dress-cobalt", color_name: "Cobalt" } };
+  expect(stateOf({ ...reading })).toBe(stateOf(reading));
+  for (const change of [
+    { status: "released" as const },
+    { attention: "address" as const },
+    { resolution: "shopper_send" as const },
+    { message_sent_at: sent },
+    { current_variant: { id: "dress-mustard", color_name: "Mustard" } },
+  ]) {
+    expect(stateOf({ ...reading, ...change }), JSON.stringify(change)).not.toBe(stateOf(reading));
+  }
 });
