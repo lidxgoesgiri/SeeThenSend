@@ -158,7 +158,7 @@ test("whoever comes from the study arrives at its part, also when the numbers co
 
 test("the page tells what is compared, so it invites nobody to take part", async ({ page }) => {
   await open(page);
-  await expect(page.getByRole("contentinfo").getByRole("link", { name: "Source code" })).toBeVisible();
+  await expect(page.getByRole("contentinfo")).toBeVisible();
   await expect(page.locator("a[href='/study']")).toHaveCount(0);
 });
 

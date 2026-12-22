@@ -93,6 +93,8 @@ for (const route of routes) {
     const secrets = await visit(page, request, route);
     said.push(await page.title());
     expect(strangers).toEqual([]);
+    // The repository is private, so a link to it opens an error.
+    await expect(page.locator("a[href*='github.com']")).toHaveCount(0);
     // Loading the page behind a link ahead of time brings its large picture along.
     expect(said.some((text) => text.includes("/hero/")), "the pictures of the home page").toBe(route === "/");
     for (const secret of secrets) {
