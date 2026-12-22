@@ -1,5 +1,7 @@
 from statistics import median
 
+import pytest
+
 from app.platform import config
 
 
@@ -69,8 +71,8 @@ def test_a_percentile_needs_five_try_ons(api, shelf):
 
 
 def test_a_time_that_is_known_too_roughly_is_counted_but_not_used(api, shelf):
-    shelf.record("kurta-teal", latency_ms=21_000, poll_gap_ms=5_000)
-    shelf.record("kurta-maroon", latency_ms=30_000, poll_gap_ms=5_001)
+    shelf.record("kurta-teal", latency_ms=21_000, poll_gap_ms=7_500)
+    shelf.record("kurta-maroon", latency_ms=30_000, poll_gap_ms=7_501)
     shelf.record("tee-rust", latency_ms=300_000, poll_gap_ms=30_000)  # a slow one, which was asked less often
     shelf.record("tee-forest", latency_ms=300_000, poll_gap_ms=30_001)
     shelf.record("dress-cobalt", latency_ms=20_000, poll_gap_ms=None)
@@ -84,6 +86,11 @@ def test_a_time_that_is_known_too_roughly_is_counted_but_not_used(api, shelf):
         "max_ms": 300_000,
     }
     assert (found["colour"]["n"], found["outcomes"]["ready"]) == (5, 5)
+
+
+@pytest.mark.release
+def test_the_recorded_try_ons_are_enough_for_a_speed(api):
+    assert evidence(api)["latency"]["p50_ms"]
 
 
 def test_the_numbers_stay_when_the_store_is_gone(api, shelf, shopper, time):

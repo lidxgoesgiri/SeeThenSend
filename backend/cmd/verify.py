@@ -28,7 +28,7 @@ def run(name: str) -> tuple[bool, str]:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--only", nargs="+", choices=CHECKS, default=[c for c in CHECKS if c != "release"])
-    parser.add_argument("--release", action="store_true", help="also fail while a picture is a placeholder")
+    parser.add_argument("--release", action="store_true", help="also fail while a picture or the speed is missing")
     args = parser.parse_args()
     names = args.only + ["release"] * args.release
     failed = False
