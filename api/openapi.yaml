@@ -370,7 +370,8 @@ paths:
       description: >-
         The photo is turned upright, made smaller and stripped of metadata before it is stored. Sending the same
         photo again returns the try-on that is already running or ready. A different photo replaces the old one and
-        deletes its pictures. Limit: 6 uploads per hour per order.
+        deletes its pictures. Limit: 6 uploads per hour per order. Anyone may start a live try-on until only the
+        credits are left that are kept for the access code.
       security: [{ orderToken: [] }]
       requestBody:
         required: true
@@ -414,7 +415,7 @@ paths:
       tags: [shopper]
       operationId: startTryOn
       summary: Try another colour on the stored photo
-      description: Needs no access code again. A colour that is already running or ready is returned without using a credit.
+      description: Needs no access code. A colour that is already running or ready is returned without using a credit.
       security: [{ orderToken: [] }]
       requestBody:
         required: true
@@ -1132,7 +1133,7 @@ components:
 
     LiveReason:
       type: [string, "null"]
-      enum: ["off", order_cap, workspace_cap, daily_cap, no_credits, engine_down, null]
+      enum: ["off", order_cap, workspace_cap, no_credits, engine_down, null]
 
     TryOnStatus:
       type: string
@@ -1223,11 +1224,13 @@ components:
             reason: { $ref: "#/components/schemas/LiveReason" }
             needs_code:
               type: boolean
-              description: The first photo needs the access code from the testing instructions
+              description: >-
+                What is open to everyone is used up, so the first photo needs the access code from the testing
+                instructions
             remaining:
               type: integer
               minimum: 0
-              description: Smallest of what the order, the workspace, the day and the known credits still allow
+              description: Smallest of what the order, the workspace and the known credits still allow
         can_answer: { type: boolean }
         consent: { $ref: "#/components/schemas/Consent" }
 

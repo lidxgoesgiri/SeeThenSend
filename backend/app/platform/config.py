@@ -69,6 +69,7 @@ class Settings:
     live_access_code: str = field(repr=False)
     clothsy_mode: str
     live_daily_cap: int
+    live_reserved_credits: int
     public_app_url: str
     allowed_origins: tuple[str, ...]
 
@@ -80,7 +81,10 @@ def load(env: Mapping[str, str]) -> Settings:
     def get(name: str) -> str:
         return (env.get(name) or defaults.get(name, "")).strip()
 
-    cap = env.get("LIVE_DAILY_CAP") or "4"
+    def whole(name: str, default: str) -> int:
+        number = get(name) or default
+        return int(number) if number.isdecimal() else -1
+
     return Settings(
         hosted=hosted,
         database_url=get("DATABASE_URL"),
@@ -90,7 +94,8 @@ def load(env: Mapping[str, str]) -> Settings:
         clothsy_api_key=get("CLOTHSY_API_KEY"),
         live_access_code=get("LIVE_ACCESS_CODE"),
         clothsy_mode=get("CLOTHSY_MODE"),
-        live_daily_cap=int(cap) if cap.isdecimal() else -1,
+        live_daily_cap=whole("LIVE_DAILY_CAP", "4"),
+        live_reserved_credits=whole("LIVE_RESERVED_CREDITS", "4"),
         public_app_url=get("PUBLIC_APP_URL").rstrip("/"),
         allowed_origins=tuple(o.strip() for o in get("ALLOWED_ORIGINS").split(",") if o.strip()),
     )
@@ -103,6 +108,8 @@ def problems(s: Settings) -> list[str]:
         found.append("CLOTHSY_MODE must be live, mock or off")
     if s.live_daily_cap < 0:
         found.append("LIVE_DAILY_CAP must be a whole number")
+    if s.live_reserved_credits < 0:
+        found.append("LIVE_RESERVED_CREDITS must be a whole number")
     if s.clothsy_mode == "live":
         if not s.clothsy_api_key:
             found.append("CLOTHSY_API_KEY is needed when CLOTHSY_MODE is live")

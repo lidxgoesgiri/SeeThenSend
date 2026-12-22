@@ -37,7 +37,6 @@ export const LIVE_REASON = {
   off: "Live previews are switched off right now.",
   order_cap: "You've used the live previews for this order.",
   workspace_cap: "This demo store has used its live previews for today.",
-  daily_cap: "Today's live previews are used up. More tomorrow.",
   no_credits: "Live previews are used up for now.",
   engine_down: "The try-on service isn't answering.",
 } satisfies Record<LiveReason, string>;

@@ -233,6 +233,33 @@ test.describe("a preview on the shopper's own photo", () => {
     await expect(page.getByText("Your photo. It isn't sent yet.")).toBeVisible();
   });
 
+  test("a page that is older than the last open preview asks for the code after all", async ({ page, request }) => {
+    await openShopper(page, request);
+    let isUsedUp = false;
+    await page.route("**/shopper/order", async (route) => {
+      const response = await route.fetch();
+      const order: Schema<"ShopperOrder"> = await response.json();
+      await route.fulfill({ response, json: { ...order, live_tryon: { ...order.live_tryon, needs_code: isUsedUp } } });
+    });
+    await page.route("**/shopper/photo", (route) => {
+      isUsedUp = true;
+      return route.fulfill({
+        status: 403,
+        contentType: "application/problem+json",
+        json: { type: "/problems/access-code-invalid", title: "Access code needed", status: 403, detail: "The open ones are used up." },
+      });
+    });
+    await addPhoto(page);
+    const code = page.getByRole("textbox", { name: "Access code" });
+    await expect(code).toBeFocused();
+    await expect(code).toHaveAccessibleDescription(/Enter the access code/);
+    await expect(page.getByText("Your photo. It isn't sent yet.")).toBeVisible();
+
+    await code.fill("not the one");
+    await button(page, "Make my preview").click();
+    await expect(code).toHaveAccessibleDescription(/That code isn't right/);
+  });
+
   test("a file that is no photo is refused on the spot", async ({ page, request }) => {
     await openShopper(page, request);
     await button(page, "See it on me").click();
@@ -280,7 +307,6 @@ test.describe("rare outcomes from the sample data", () => {
     ["off", "Live previews are switched off right now."],
     ["order-cap", "You've used the live previews for this order."],
     ["workspace-cap", "This demo store has used its live previews for today."],
-    ["daily-cap", "Today's live previews are used up. More tomorrow."],
     ["no-credits", "Live previews are used up for now."],
     ["engine-down", "The try-on service isn't answering."],
   ] as const) {
@@ -299,8 +325,8 @@ test.describe("rare outcomes from the sample data", () => {
     await page.goto("/o#code");
     await button(page, "See it on me").click();
     const code = page.getByRole("textbox", { name: "Access code" });
-    await expect(page.getByText("Judges: it's in the testing instructions.")).toBeVisible();
-    await expect(page.getByText("2 live previews left")).toBeVisible();
+    await expect(page.getByText("The open previews are used up. Judges: the code is in the testing instructions.")).toBeVisible();
+    await expect(page.getByText("2 live previews with the code")).toBeVisible();
     await page.getByLabel("Choose a photo").setInputFiles(await takePhoto(page));
     await tick(page).check();
     await button(page, "Make my preview").click();

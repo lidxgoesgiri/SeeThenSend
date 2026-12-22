@@ -100,8 +100,8 @@ describe("problems", () => {
       "Too many tries. Wait 2 minutes.",
     );
     expect(
-      problemText(error("live-tryon-unavailable", { reason: "daily_cap" }), { side: "shopper", doing: "sending" }),
-    ).toBe("Today's live previews are used up. More tomorrow. You can still see it on a model and answer.");
+      problemText(error("live-tryon-unavailable", { reason: "workspace_cap" }), { side: "shopper", doing: "sending" }),
+    ).toBe("This demo store has used its live previews for today. You can still see it on a model and answer.");
   });
 
   test("a type we do not know shows what the server wrote", () => {

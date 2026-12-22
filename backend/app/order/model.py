@@ -147,7 +147,7 @@ class ShopperOption(BaseModel):
 
 class LiveTryOn(BaseModel):
     available: bool
-    reason: Literal["off", "order_cap", "workspace_cap", "daily_cap", "no_credits", "engine_down"] | None
+    reason: Literal["off", "order_cap", "workspace_cap", "no_credits", "engine_down"] | None
     needs_code: bool
     remaining: int
 

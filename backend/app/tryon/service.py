@@ -25,7 +25,6 @@ _REASONS = {
     "off": "Live try-on is switched off.",
     "order_cap": "This order has used its live try-ons.",
     "workspace_cap": "This demo store has used its live try-ons for today.",
-    "daily_cap": "Today's live try-ons are used up. Please come back tomorrow.",
     "no_credits": "The live try-ons are used up.",
     "engine_down": "The try-on service does not answer right now. Please try again in a few minutes.",
 }
@@ -64,7 +63,9 @@ _SHOWN = """
 """
 
 
-def begin(order_id: UUID, variant_id: str | None = None, new_photo: Photo | None = None) -> tuple[UUID, datetime]:
+def begin(
+    order_id: UUID, variant_id: str | None = None, new_photo: Photo | None = None, *, has_code: bool = False
+) -> tuple[UUID, datetime]:
     """The try-on of this colour, or of the ordered one, and when its photo will be deleted.
 
     One that is running or ready is returned as it is. Otherwise a new one is queued, if the limits allow it."""
@@ -72,7 +73,7 @@ def begin(order_id: UUID, variant_id: str | None = None, new_photo: Photo | None
         _, photo, known = _plan(c, order, variant_id, new_photo, now)
         if photo and known:
             return known, photo["expires_at"]
-        reason, _ = _allowance(c, order, now)
+        reason = offer(c, order, now).reason
         if reason and reason != "no_credits":  # that number may be old, so Clothsy is asked again
             raise _unavailable(reason)
     if not learn_credits():
@@ -81,9 +82,11 @@ def begin(order_id: UUID, variant_id: str | None = None, new_photo: Photo | None
         c.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK,))  # the limits count the try-ons of every order
         item, photo, known = _plan(c, order, variant_id, new_photo, now)  # again, because time has passed
         if known is None:
-            reason, _ = _allowance(c, order, now)
-            if reason:
-                raise _unavailable(reason)
+            offered = offer(c, order, now)
+            if offered.reason:
+                raise _unavailable(offered.reason)
+            if offered.needs_code and not has_code:
+                raise ProblemError("access-code-invalid", "The open live try-ons are used up. This one needs the code.")
             if photo is None:
                 photos.forget(c, [order_id], now)
                 photo = photos.keep(c, order, new_photo, now)
@@ -157,29 +160,30 @@ def _unavailable(reason: str) -> ProblemError:
     return ProblemError("live-tryon-unavailable", _REASONS[reason], reason=reason)
 
 
-def _allowance(c: Connection, order: Row, now: datetime) -> tuple[str | None, int]:
-    """What stops another try-on for this order right now, if anything, and how many are left."""
+def offer(c: Connection, order: Row, now: datetime) -> LiveTryOn:
+    """What the shopper's page may promise: how many try-ons are left, and what stops the next one, if anything."""
     settings = config.current()
-    if settings.clothsy_mode == "off":
-        return "off", 0
+    if order["status"] != "on_hold" or settings.clothsy_mode == "off":
+        reason = "off" if order["status"] == "on_hold" else None
+        return LiveTryOn(available=False, reason=reason, needs_code=False, remaining=0)
     used = c.execute(
         _USED, {"order": order["id"], "workspace": order["workspace_id"], "day_ago": now - timedelta(days=1)}
     ).fetchone()
-    left = {"order_cap": config.TRYON_MAX_ROWS_PER_ORDER - used["attempts"]}
+    left, needs_code = {"order_cap": config.TRYON_MAX_ROWS_PER_ORDER - used["attempts"]}, False
     if settings.clothsy_mode == "live":
         left["order_cap"] = min(left["order_cap"], config.TRYON_MAX_PER_ORDER - used["by_order"])
         left["workspace_cap"] = config.TRYON_MAX_PER_WORKSPACE_DAY - used["by_workspace"]
-        left["daily_cap"] = settings.live_daily_cap - used["by_everyone"]
+        open_to_all = settings.live_daily_cap - used["by_everyone"]
         if used["credits"] is not None:
             left["no_credits"] = used["credits"] - used["waiting"]
-    return next((reason for reason, n in left.items() if n < 1), None), max(0, min(left.values()))
-
-
-def offer(c: Connection, order: Row, now: datetime) -> LiveTryOn:
-    """What the shopper's page may promise."""
-    reason, remaining = _allowance(c, order, now) if order["status"] == "on_hold" else (None, 0)
-    needs_code = config.current().clothsy_mode == "live"
-    return LiveTryOn(available=remaining > 0, reason=reason, needs_code=needs_code, remaining=remaining)
+            open_to_all = min(open_to_all, left["no_credits"] - settings.live_reserved_credits)
+        # shortcut: the second colour of an order that was let in may use what is kept for the code. Count those orders
+        # too when the number has to be exact.
+        needs_code = open_to_all < 1 and not used["attempts"]
+    reason, remaining = next((reason for reason, n in left.items() if n < 1), None), max(0, min(left.values()))
+    return LiveTryOn(
+        available=remaining > 0, reason=reason, needs_code=needs_code and reason is None, remaining=remaining
+    )
 
 
 def follow(order_id: UUID, tryon_id: UUID) -> TryOn:
