@@ -66,5 +66,5 @@ export function duration(seconds: number): string {
 }
 
 /** "21 Dec 2026" */
-export const recordedOn = (iso: string, zone: Zone = {}) =>
+export const fullDate = (iso: string, zone: Zone = {}) =>
   written(new Date(iso), zone, { day: "numeric", month: "short", year: "numeric" });

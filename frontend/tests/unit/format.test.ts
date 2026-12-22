@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { clock, deadline, duration, moment, recordedOn, rupees } from "@/lib/format";
+import { clock, deadline, duration, fullDate, moment, rupees } from "@/lib/format";
 
 const india = { timeZone: "Asia/Kolkata" };
 const now = new Date("2026-12-22T06:00:00Z"); // 11:30 in India
@@ -55,6 +55,6 @@ describe("duration", () => {
   });
 });
 
-test("a recording is dated by day", () => {
-  expect(recordedOn("2026-12-21T20:00:00Z", india)).toBe("22 Dec 2026");
+test("a full date names the day where it is read", () => {
+  expect(fullDate("2026-12-21T20:00:00Z", india)).toBe("22 Dec 2026");
 });
