@@ -1,0 +1,10 @@
+/* Tailwind without its Preflight reset: the resets in styles/base.css take its place. Layer order: Tailwind's theme,
+   then our own styles, then Tailwind's utilities, so a utility class always wins. Keep these lines first. */
+@layer theme, base, template, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "../styles/tokens.css";
+@import "../styles/tailwind-theme.css";
+@import "../styles/base.css";
+@import "../styles/proof.css";
+@import "../styles/motion.css";

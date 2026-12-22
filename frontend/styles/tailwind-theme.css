@@ -1,0 +1,63 @@
+/* Tailwind names for our tokens. The default palette is removed, so a colour can only come from tokens.css. */
+@theme inline {
+  --color-*: initial;
+  --color-ground: var(--ground);
+  --color-paper: var(--paper);
+  --color-photo: var(--photo);
+  --color-ink: var(--ink);
+  --color-caption: var(--caption);
+  --color-on-dark: var(--on-dark);
+  --color-hairline: var(--hairline);
+  --color-control: var(--control);
+  --color-hold: var(--hold);
+  --color-danger: var(--danger);
+
+  --font-*: initial;
+  --font-sans: var(--font-schibsted), Arial, sans-serif;
+
+  --text-*: initial;
+  --text-display: clamp(2.5rem, 5.2vw, 4.75rem);
+  --text-display--line-height: 1;
+  --text-display--letter-spacing: -0.045em;
+  --text-display--font-weight: 800;
+  --text-section: clamp(1.75rem, 3.6vw, 3.25rem);
+  --text-section--line-height: 1.05;
+  --text-section--letter-spacing: -0.04em;
+  --text-section--font-weight: 800;
+  --text-screen: 1.5rem;
+  --text-screen--line-height: 1.2;
+  --text-screen--letter-spacing: -0.02em;
+  --text-screen--font-weight: 700;
+  --text-lead: 1.1875rem;
+  --text-lead--line-height: 1.5;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.45;
+  --text-label: 0.875rem;
+  --text-label--line-height: 1;
+  --text-label--font-weight: 700;
+
+  --radius-*: initial;
+  --ease-out: var(--out);
+
+  /* The names shadcn/ui components use. `hold` is left out on purpose: it means "still waiting", never a button. */
+  --color-background: var(--ground);
+  --color-foreground: var(--ink);
+  --color-card: var(--paper);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--paper);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--ink);
+  --color-primary-foreground: var(--paper);
+  --color-secondary: var(--paper);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--photo);
+  --color-muted-foreground: var(--caption);
+  --color-accent: var(--photo);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--danger);
+  --color-border: var(--hairline);
+  --color-input: var(--control);
+  --color-ring: var(--ink);
+}
