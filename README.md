@@ -5,6 +5,9 @@
 A cash-on-delivery order waits until the shopper has seen the garment being worn, on a model or on her own photo, and
 has answered: send it, change the colour, or cancel. Only then does the parcel leave the store.
 
+**Try it at [seethensend.vercel.app](https://seethensend.vercel.app).** It opens a demo store with six example orders. There
+is nothing to sign up for, and no message goes out by itself.
+
 Work in progress for HackTheFashion Global'26. Try-on pictures come from the [Clothsy AI](https://clothsyai.fabricvton.com)
 try-on API.
 
