@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { ProblemNotice } from "@/components/problem-notice";
-import { Button, buttonVariants, TextButton } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { api } from "@/lib/api/client";
 import { storeKey } from "@/lib/session";
 import { useCommand } from "@/lib/use-command";
@@ -44,16 +44,17 @@ export function TryDemo({ isCompact = false }: TryDemoProps) {
 
   return (
     <div className={cn(!isCompact && "grid justify-items-start gap-3")}>
-      <div className={cn(!isCompact && "flex flex-wrap items-center gap-x-5 gap-y-1 md:gap-y-3")}>
+      {/* Where two buttons do not fit next to each other, both are as wide as the place they stand in. */}
+      <div className={cn(!isCompact && "flex flex-wrap gap-3 *:grow max-[359px]:*:px-3")}>
         {token !== null && !isFirst ? (
           <>
             <Link href="/store" className={cn(buttonVariants(look), isCompact && IN_BAR)}>
               {isCompact ? "Try the demo" : "Back to your demo store"} {arrow}
             </Link>
             {!isCompact && (
-              <TextButton focusableWhenDisabled disabled={isClosed} onClick={() => void start.run()}>
-                {isOpening ? "Opening…" : "Start fresh"}
-              </TextButton>
+              <Button focusableWhenDisabled disabled={isClosed} onClick={() => void start.run()} className="w-44">
+                {isOpening ? "Opening…" : "Start fresh"} {!isOpening && arrow}
+              </Button>
             )}
           </>
         ) : (
