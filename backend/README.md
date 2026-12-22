@@ -117,5 +117,9 @@ are counted, and so are recorded try-ons that were replaced by newer ones. The m
   the same colour.
 - Below five samples there is no percentile and no median.
 
+[`evidence/live-loop.json`](../evidence/live-loop.json) is one live try-on through the hosted site on 22 December 2026, from
+the example shopper's photo to the [picture that came back](../evidence/live-loop.jpg) (AI-generated try-on). Its colour
+passed the check. It took 52 seconds, the longest of the twelve counted by then; their median was 22.
+
 `GET /api/v1/experiment/results` holds the results of a small study with pretend orders. What it measures, and when it
 stops, was written down before the first answer: [protocol](../docs/experiment-protocol.md).
