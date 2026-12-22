@@ -121,6 +121,16 @@ def test_uploads_are_repeated_only_when_they_are_about_to_expire(shopper, store,
     assert clothsy.count("upload") == 5
 
 
+def test_every_shopper_is_shown_on_her_own_photo(shopper, store, clothsy, time):
+    other = store.shopper(store.place("kurta-teal"))
+    for who, skin in ((shopper, "#B98A68"), (other, "#8A5A3C")):
+        who.wait_for(who.add_photo(photo(skin)).json()["tryon"], time)
+    sent = [clothsy.images[json.loads(start.read())["personImageId"]] for start in clothsy.sent("start")]
+    stored = testdb.rows("SELECT bytes FROM image WHERE kind = 'person' ORDER BY created_at")
+    assert sent == [i["bytes"] for i in stored]
+    assert sent[0] != sent[1]
+
+
 def test_a_tryon_belongs_to_one_order(shopper, store, time):
     mine = started(shopper)
     other = store.shopper(store.place("kurta-teal"))
@@ -204,9 +214,12 @@ def test_every_refusal_reaches_the_shopper_as_words_and_a_next_step(shopper, sto
     assert [e["type"] for e in events].count("tryon_failed") == 6
 
 
-def test_a_garment_that_is_refused_is_not_blamed_on_the_photo(shopper, clothsy):
-    clothsy.next("upload", clothsy.received, "IMAGE_REJECTED")
-    assert started(shopper)["error"]["code"] == "garment-unsupported"
+@pytest.mark.parametrize(
+    ("answer", "code"), [("IMAGE_REJECTED", "garment-unsupported"), ("IMAGE_TOO_LARGE", "engine-error")]
+)
+def test_a_garment_that_is_refused_is_not_blamed_on_the_photo(shopper, clothsy, answer, code):
+    clothsy.next("upload", clothsy.received, answer)
+    assert started(shopper)["error"]["code"] == code
 
 
 def test_a_tryon_the_service_gave_up_on_may_be_repeated_for_free(shopper, clothsy, time):
@@ -218,6 +231,7 @@ def test_a_tryon_the_service_gave_up_on_may_be_repeated_for_free(shopper, cloths
     again = shopper.try_on("kurta-teal").json()
     assert again["id"] != failed["id"]
     assert shopper.wait_for(again, time)["status"] == "ready"
+    assert option(shopper)["tryon"] == {"id": again["id"], "status": "ready"}
 
 
 def test_a_requested_pause_is_kept(shopper, clothsy, time):
@@ -302,11 +316,14 @@ def test_a_slow_rendering_is_asked_less_often_and_ends_after_ten_minutes(shopper
     assert {pause for age, pause in pauses if age <= 180} == {2500}
     assert {pause for age, pause in pauses if age > 180} == {15_000}
     assert 600_000 < tryon["elapsed_ms"] <= 620_000
+    assert testdb.one("SELECT credits FROM engine_state")["credits"] == 19  # only a failed one is given back
 
 
 def test_many_tryons_at_once_share_the_account_limit(shopper, store, clothsy, time, settings, monkeypatch):
     settings(live_daily_cap=10)
     monkeypatch.setattr(config, "TRYON_MAX_PER_WORKSPACE_DAY", 10)
+    earlier = store.shopper(store.place("kurta-teal"))
+    earlier.wait_for(started(earlier), time)
     clothsy.pending = 1000
     tryon = started(shopper)
     for _ in range(4):
@@ -317,12 +334,13 @@ def test_many_tryons_at_once_share_the_account_limit(shopper, store, clothsy, ti
 
 def test_a_result_is_downloaded_again_without_asking_for_its_status(shopper, clothsy, time):
     broken = httpx2.Response(200, content=b"\xff\xd8\xff not a picture")
+    cut_off = httpx2.Response(200, content=photo()[:-9000])
     huge = httpx2.Response(200, content=images.png(Image.new("1", (8000, 5001))))
-    clothsy.next("download", "UNAVAILABLE", broken, huge, httpx2.ReadTimeout("slow"))
+    clothsy.next("download", "UNAVAILABLE", broken, cut_off, huge, httpx2.ReadTimeout("slow"))
     done = shopper.wait_for(started(shopper), time)
-    assert (done["status"], clothsy.count("status"), clothsy.count("download")) == ("ready", 2, 5)
+    assert (done["status"], clothsy.count("status"), clothsy.count("download")) == ("ready", 2, 6)
     metric = testdb.one("SELECT * FROM tryon_metric")
-    assert (metric["latency_ms"], metric["poll_gap_ms"]) == (65_000, 62_500)  # too uncertain for the evidence
+    assert (metric["latency_ms"], metric["poll_gap_ms"]) == (80_000, 77_500)  # too uncertain for the evidence
 
 
 def test_a_result_that_cannot_be_fetched_for_a_day_is_lost(shopper, clothsy, time, caplog):
@@ -355,14 +373,11 @@ def test_a_status_that_cannot_be_read_is_asked_again(shopper, clothsy, time, ans
 # --- large and unusual results ----------------------------------------------------------------------------------------
 
 
-def noise(side: int) -> Image.Image:
-    return Image.frombytes("RGB", (side, side), Random(1).randbytes(side * side * 3))
-
-
 def big_png() -> bytes:
+    noise = Image.frombytes("RGB", (1200, 1700), Random(1).randbytes(1200 * 1700 * 3))
     label = PngImagePlugin.PngInfo()
     label.add_itxt("XML:com.adobe.xmp", XMP.decode())
-    return images.png(noise(1420), pnginfo=label, compress_level=0)
+    return images.png(noise, pnginfo=label, compress_level=0)
 
 
 def webp() -> bytes:
@@ -380,6 +395,7 @@ def test_a_result_we_cannot_serve_as_it_is_is_saved_again_with_its_ai_label(shop
     assert len(data) < config.SERVE_MAX_BYTES
     with Image.open(io.BytesIO(data)) as im:
         assert (im.format, im.size) == ("JPEG", (done["image"]["width"], done["image"]["height"]))
+        assert max(im.size) <= config.PHOTO_LONG_SIDE
         assert AI_LABEL in im.info["xmp"]
 
 
