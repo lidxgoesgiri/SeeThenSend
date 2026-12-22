@@ -10,9 +10,9 @@ CONSENT_VERSION, EXPERIMENT_CONSENT_VERSION = "2026-12-22", "2026-12-22"
 CONSENT_TEXT = (  # a new text needs a new version, because the version is stored with every photo
     "I am 18 or older and this is a photo of me. I agree that it is sent to Clothsy AI to create a preview of me"
     " wearing this item. Anyone who has this link, including the store that sent it, can see these pictures."
-    " SeeThenSend deletes my photo and the previews 24 hours after I answer, or after 7 days at the latest, and I can"
-    " delete them here at any time. Database backups may keep a copy for a short time after that. Clothsy AI keeps its"
-    " own copy for up to 35 days."
+    " SeeThenSend deletes my photo and the previews 24 hours after I answer (24 hours from now if I already have), or"
+    " after 7 days at the latest, and I can delete them here at any time. Database backups may keep a copy for a short"
+    " time after that. Clothsy AI keeps its own copy for up to 35 days."
 )
 EXPERIMENT_CONSENT_TEXT = (  # the same rule: every answer belongs to the text that was shown
     "This is a short study with six pretend orders. Nothing is bought or sent. I am 18 or older. My answers are"
@@ -106,7 +106,7 @@ def problems(s: Settings) -> list[str]:
             found.append("CLOTHSY_API_KEY is needed when CLOTHSY_MODE is live")
         if len(s.live_access_code) < 12:
             found.append("LIVE_ACCESS_CODE needs 12 or more characters when CLOTHSY_MODE is live")
-    if s.proxy_secret and len(s.proxy_secret) < 32:
+    if (s.hosted or s.proxy_secret) and len(s.proxy_secret) < 32:
         found.append("PROXY_SECRET needs 32 or more characters")
     if s.hosted:
         if len(s.hmac_secret) < 32:
