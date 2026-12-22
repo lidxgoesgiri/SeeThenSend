@@ -18,9 +18,9 @@ STORY = (
         "pullover-plum",
         ((6, PrepareMessage()), (14, Open()), (17, Answer("send", "pullover-sage", frozenset({"pullover-sage"})))),
     ),
-    (25 * 60, "kurta-maroon", ((20, PrepareMessage()),)),  # nobody answered in time
+    (25 * 60, "kurta-teal", ((20, PrepareMessage()),)),  # nobody answered in time
     (5 * 60, "tee-rust", ((12, PrepareMessage()), (55, Open()), (58, Answer("address_wrong")))),
-    (3 * 60, "kurta-teal", ((60, PrepareMessage()), (72, Open()))),
+    (3 * 60, "kurta-maroon", ((60, PrepareMessage()), (72, Open()))),
     (35, "dress-cobalt", ()),  # the message has not been sent yet
 )
 
