@@ -31,6 +31,29 @@ test("whoever has a demo store goes back to it, or starts a fresh one", async ({
   expect(await page.evaluate(() => localStorage.getItem("sts-workspace"))).not.toBe(token);
 });
 
+for (const width of [320, 1440]) {
+  test(`starting fresh looks like going back to the demo store, at ${width} px`, async ({ page, request }) => {
+    const { token } = await openStore(request);
+    await page.addInitScript((key) => localStorage.setItem("sts-workspace", key), token);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const measured = (e: HTMLElement) => {
+      const { color, backgroundColor, fontSize, fontWeight, paddingLeft } = getComputedStyle(e);
+      const look = { color, backgroundColor, fontSize, fontWeight, paddingLeft, height: e.offsetHeight };
+      return { look, left: e.offsetLeft, top: e.offsetTop, width: e.offsetWidth, icons: e.querySelectorAll("svg").length };
+    };
+    for (const part of ["#opening", "#open"]) {
+      const back = await page.locator(part).getByRole("link", { name: "Back to your demo store" }).evaluate(measured);
+      const fresh = await page.locator(part).getByRole("button", { name: "Start fresh" }).evaluate(measured);
+      expect(fresh.look).toEqual(back.look);
+      expect(fresh.icons).toBe(back.icons);
+      // Where they do not fit next to each other, both are as wide as the place they stand in.
+      if (width === 1440) expect(fresh.top).toBe(back.top);
+      else expect([fresh.left, fresh.width]).toEqual([back.left, back.width]);
+    }
+  });
+}
+
 test("a demo store that could not be opened is explained, and can be tried again", async ({ page }) => {
   await page.goto("/");
   await page.route("**/api/v1/workspaces", (route) => route.abort());
