@@ -120,8 +120,8 @@ test.describe("looking at a garment", () => {
     await openAt(page, request, "/shop");
     const picture = kurta(page).getByRole("img");
     const caption = kurta(page).getByRole("figure");
-    await expect(picture).toHaveAttribute("alt", "Festive cotton kurta in teal");
-    await expect(caption).toHaveText("Garment photo.");
+    await expect(picture).toHaveAttribute("alt", "AI-generated picture: festive cotton kurta in teal");
+    await expect(caption).toHaveText("AI-generated picture.");
 
     const see = kurta(page).getByRole("button", { name: "See it on a model" });
     await expect(see).toHaveAccessibleDescription("Festive cotton kurta");
@@ -132,9 +132,9 @@ test.describe("looking at a garment", () => {
     await expect(picture).toHaveAttribute("alt", "AI-generated try-on: a model wearing the festive cotton kurta in maroon");
 
     await kurta(page).getByRole("button", { name: "See the garment alone" }).click();
-    await expect(picture).toHaveAttribute("alt", "Festive cotton kurta in maroon");
-    await expect(caption).toHaveText("Garment photo.");
-    await expect(tee(page).getByRole("img")).toHaveAttribute("alt", "Everyday crew tee in rust");
+    await expect(picture).toHaveAttribute("alt", "AI-generated picture: festive cotton kurta in maroon");
+    await expect(caption).toHaveText("AI-generated picture.");
+    await expect(tee(page).getByRole("img")).toHaveAttribute("alt", "AI-generated picture: everyday crew tee in rust");
   });
 
   test("nobody is promised a model that was never recorded", async ({ page, request }) => {
