@@ -53,6 +53,12 @@ def test_nothing_is_wrong_with_a_good_one(visit):
     assert "#" not in "".join(lines)  # what follows it in a shopper's link opens her order
 
 
+def test_recorded_tryons_are_opened_too(visit, shelf):
+    shelf.record("kurta-teal")
+    shelf.record("kurta-teal", "sample")
+    assert "pictures: all 10 open" in visit()
+
+
 @pytest.mark.parametrize(
     ("wrong", "found"),
     [
