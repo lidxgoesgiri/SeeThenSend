@@ -31,6 +31,14 @@ export async function openStore(request: APIRequestContext) {
   };
 }
 
+/** The same store on its own screen, with one of its orders open when a number is given. */
+export async function openBoard(page: Page, request: APIRequestContext, number?: number) {
+  const store = await openStore(request);
+  await page.addInitScript((token) => localStorage.setItem("sts-workspace", token), store.token);
+  await page.goto(number ? `/store/orders/${store.order(number).id}` : "/store");
+  return store;
+}
+
 /** The page of a shopper who has not answered yet: order 1006, a cobalt dress for Ritu, unless told otherwise. */
 export async function openShopper(page: Page, request: APIRequestContext, number = 1006) {
   const store = await openStore(request);

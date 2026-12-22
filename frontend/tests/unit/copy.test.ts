@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { ApiError, type Schema } from "@/lib/api/client";
 import { eventText } from "@/lib/copy/events";
-import { shopperStatus, storeStatus } from "@/lib/copy/orders";
+import { packing, shopperStatus, storeStatus, whatToDo } from "@/lib/copy/orders";
 import { problemText } from "@/lib/copy/problems";
 import { failureTitle, liveReasonText, pictureCaption } from "@/lib/copy/tryon";
 
@@ -35,6 +35,26 @@ describe("what the store reads", () => {
   ])("%o is %s: %s", (change, look, text) => {
     expect(storeStatus(order(change))).toEqual({ look, text });
   });
+});
+
+test("an order that needs the store says what can be done about it", () => {
+  expect(whatToDo(order({ attention: "address" }))).toBe(
+    "Meera says the address is wrong. Check it with them, then release or cancel.",
+  );
+  expect(whatToDo(order({ attention: "no_answer" }))).toBe(
+    "No answer by the deadline. Send the message again, release, or cancel.",
+  );
+  expect(whatToDo(order({ attention: "no_answer", message_sent_at: null }))).toBeNull();
+  expect(whatToDo(order({}))).toBeNull();
+});
+
+test("a settled order says what to pack", () => {
+  const current_variant = { id: "pullover-sage", color_name: "Sage" };
+  expect(packing({ status: "released", current_variant })).toEqual([
+    "Pack the Sage one.",
+    "No courier is connected in this demo.",
+  ]);
+  expect(packing({ status: "cancelled", current_variant })).toEqual(["Nothing to pack.", "The parcel stays with you."]);
 });
 
 describe("what the shopper reads", () => {

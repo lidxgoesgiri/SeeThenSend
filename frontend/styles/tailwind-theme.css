@@ -1,3 +1,6 @@
+/* A laptop with its browser around the page: the store's screen then stands closer together. */
+@custom-variant short (@media (max-height: 820px));
+
 /* Tailwind names for our tokens. The default palette is removed, so a colour can only come from tokens.css. */
 @theme inline {
   --color-*: initial;

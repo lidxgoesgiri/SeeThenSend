@@ -16,6 +16,8 @@ const written = (date: Date, zone: Zone, parts: Intl.DateTimeFormatOptions, loca
 const calendarDay = (date: Date, zone: Zone) =>
   Date.parse(written(date, zone, { year: "numeric", month: "2-digit", day: "2-digit" }, "en-CA")) / DAY;
 
+const timeOf = (date: Date, zone: Zone) => written(date, zone, { hour: "2-digit", minute: "2-digit" });
+
 const SHORT_DATE: Intl.DateTimeFormatOptions[] = [{ weekday: "short" }, { day: "numeric" }, { month: "short" }];
 const NEARBY = new Map([
   [-1, "yesterday"],
@@ -29,7 +31,15 @@ export function moment(iso: string, now: Date, zone: Zone = {}): string {
   const day =
     NEARBY.get(calendarDay(date, zone) - calendarDay(now, zone)) ??
     SHORT_DATE.map((part) => written(date, zone, part)).join(" ");
-  return `${day}, ${written(date, zone, { hour: "2-digit", minute: "2-digit" })}`;
+  return `${day}, ${timeOf(date, zone)}`;
+}
+
+/** "09:40" today, "21 Dec, 09:40" on any other day. */
+export function clock(iso: string, now: Date, zone: Zone = {}): string {
+  const date = new Date(iso);
+  const time = timeOf(date, zone);
+  if (calendarDay(date, zone) === calendarDay(now, zone)) return time;
+  return `${written(date, zone, { day: "numeric", month: "short" })}, ${time}`;
 }
 
 export const count = (amount: number, unit: string) => `${amount} ${unit}${amount === 1 ? "" : "s"}`;

@@ -1,0 +1,322 @@
+import type { Page } from "@playwright/test";
+import { barriers, expect, openBoard, sidewaysOverflow, test } from "./app";
+import { takePhoto } from "./camera";
+
+const list = (page: Page) => page.getByRole("region", { name: "Orders", exact: true });
+const detail = (page: Page) => page.getByRole("region", { name: /^Order \d+$/ });
+const phone = (page: Page) => page.getByRole("region", { name: "Shopper's phone" });
+const status = (page: Page) => detail(page).locator("[data-slot=status]");
+const log = (page: Page) => detail(page).getByRole("list", { name: "What happened" });
+const button = (page: Page, name: string) => detail(page).getByRole("button", { name });
+
+/** From the message to the page on the shopper's phone. */
+async function openOnPhone(page: Page) {
+  await button(page, "Prepare the message").click();
+  await phone(page).getByRole("button", { name: "Open the link" }).click();
+  await expect(phone(page).getByRole("heading", { name: /, shall we send it\?$/ })).toBeVisible();
+}
+
+test.describe("the store and the shopper on one screen", () => {
+  test("the answer on the phone turns the order in the store", async ({ page, request }) => {
+    const asked: string[] = [];
+    page.on("request", (sent) => void (sent.url().includes("/shopper/") && asked.push(sent.url())));
+    await openBoard(page, request, 1006);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("A-line midi dress in Cobalt");
+    await expect(status(page)).toHaveText("Send the message");
+    await expect(detail(page).getByText("Ritu Chawla, House 61, Mill Side Avenue, Ludhiana")).toBeVisible();
+    await expect(detail(page).getByText("₹1,799 cash on delivery")).toBeVisible();
+    await expect(phone(page)).toContainText("Nothing yet. Ritu gets the link when you prepare the message.");
+    await expect(log(page).getByRole("listitem")).toHaveCount(2);
+    expect(asked).toEqual([]);
+
+    await button(page, "Prepare the message").click();
+    await expect(detail(page).getByText(/^Hi Ritu, your A-line midi dress in cobalt is ready to go/)).toBeFocused();
+    await expect(status(page)).toHaveText("Waiting for Ritu");
+    await expect(log(page).getByRole("listitem").last()).toContainText("You prepared the message");
+    await expect(log(page)).not.toContainText("opened it");
+    expect(asked).toEqual([]);
+    expect(await sidewaysOverflow(page)).toEqual([]);
+
+    await phone(page).getByRole("button", { name: "Open the link" }).click();
+    await expect(phone(page).getByRole("heading", { name: "Ritu, shall we send it?" })).toBeVisible();
+    await expect(log(page).getByRole("listitem").last()).toContainText("Ritu opened it");
+
+    // Cause and effect stand next to each other, without scrolling.
+    await expect(status(page)).toBeInViewport({ ratio: 1 });
+    await phone(page).getByRole("radio", { name: "Mustard" }).check();
+    const send = phone(page).getByRole("button", { name: "Send it in Mustard" });
+    await expect(send).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+
+    const answered = page.waitForResponse("**/api/v1/shopper/answer");
+    await send.click();
+    await answered;
+    await expect(status(page)).toHaveText("Ritu said send", { timeout: 2000 });
+    await expect(list(page).getByRole("link", { name: /A-line midi dress.*Mustard.*Ritu said send/ })).toBeVisible({ timeout: 2000 });
+    await expect(log(page).getByRole("listitem").nth(-2)).toContainText("Changed from Cobalt to Mustard");
+    await expect(log(page).getByRole("listitem").last()).toContainText("Released by Ritu");
+    await expect(detail(page).getByText("₹1,799 cash on delivery")).toBeVisible();
+    await expect(detail(page).getByText("Pack the Mustard one. No courier is connected in this demo.")).toBeVisible();
+    await expect(phone(page).getByRole("heading", { name: "Thanks, Ritu." })).toBeFocused();
+
+    await page.reload();
+    await expect(status(page)).toHaveText("Ritu said send");
+    await expect(phone(page).getByRole("heading", { name: "Thanks, Ritu." })).toBeVisible();
+    await expect(detail(page).getByRole("button")).toHaveCount(0);
+  });
+
+  test("a wrong address comes back to the store, and the shopper can still answer", async ({ page, request }) => {
+    await openBoard(page, request, 1006);
+    await openOnPhone(page);
+    await phone(page).getByRole("button", { name: "My address is wrong" }).click();
+    await expect(status(page)).toHaveText("Address to check");
+    await expect(detail(page).getByText("Ritu says the address is wrong. Check it with them, then release or cancel.")).toBeVisible();
+    await expect(log(page).getByRole("listitem").last()).toContainText("Ritu said the address is wrong");
+    await phone(page).getByRole("button", { name: "Send it in Cobalt" }).click();
+    await expect(status(page)).toHaveText("Ritu said send");
+  });
+
+  test("the store can release without an answer, after a question", async ({ page, request }) => {
+    await openBoard(page, request, 1003);
+    await expect(status(page)).toHaveText("No answer yet");
+    await expect(detail(page).getByText("No answer by the deadline. Send the message again, release, or cancel.")).toBeVisible();
+    const release = button(page, "Release now");
+    await release.click();
+    const question = page.getByRole("alertdialog", { name: "Send this parcel without an answer?" });
+    await expect(question).toContainText("You can't undo this.");
+    await question.getByRole("button", { name: "Keep holding" }).click();
+    await expect(release).toBeFocused();
+    await release.click();
+    await question.getByRole("button", { name: "Release it" }).click();
+    await expect(status(page)).toHaveText("Released by you");
+    await expect(detail(page).getByText("Pack the Maroon one. No courier is connected in this demo.")).toBeFocused();
+    await expect(log(page).getByRole("listitem").last()).toContainText("Released by you");
+    await expect(phone(page).getByRole("heading", { name: "The store sent this order." })).toBeVisible();
+  });
+
+  test("the store can cancel, and the phone that is open says so", async ({ page, request }) => {
+    await openBoard(page, request, 1005);
+    await expect(phone(page).getByRole("heading", { name: "Neha, shall we send it?" })).toBeVisible();
+    await button(page, "Cancel order").click();
+    const question = page.getByRole("alertdialog", { name: "Cancel order 1005?" });
+    await question.getByRole("button", { name: "Cancel order" }).click();
+    await expect(status(page)).toHaveText("Cancelled by you");
+    await expect(detail(page).getByText("Nothing to pack. The parcel stays with you.")).toBeFocused();
+    await expect(phone(page).getByRole("heading", { name: "The store cancelled this order." })).toBeVisible();
+    await expect(phone(page).getByRole("button", { name: /^Send it/ })).toHaveCount(0);
+  });
+
+  test("an answer from another device arrives on both sides", async ({ page, request }) => {
+    const store = await openBoard(page, request, 1005);
+    await expect(phone(page).getByRole("heading", { name: "Neha, shall we send it?" })).toBeVisible();
+    const token = new URL(store.order(1005).shopper_url).hash.slice(1);
+    const answered = await request.post("/api/v1/shopper/answer", {
+      headers: { authorization: `Bearer ${token}` },
+      data: { answer: "cancel" },
+    });
+    expect(answered.status()).toBe(200);
+    await expect(status(page)).toHaveText("Neha cancelled", { timeout: 8000 });
+    await expect(phone(page).getByRole("heading", { name: "Thanks, Neha." })).toBeVisible();
+  });
+
+  test("the store knows that a preview was made, but never shows it", async ({ page, request }) => {
+    await openBoard(page, request, 1006);
+    await openOnPhone(page);
+    await phone(page).getByRole("button", { name: "See it on me" }).click();
+    await phone(page).getByLabel("Choose a photo").setInputFiles(await takePhoto(page));
+    await phone(page).getByRole("checkbox").check();
+    await phone(page).getByRole("button", { name: "Make my preview" }).click();
+    await expect(detail(page).getByText("Ritu tried it on")).toBeVisible({ timeout: 15_000 });
+    await expect(log(page)).toContainText("Preview ready");
+    await expect(phone(page).getByRole("img", { name: /on your photo/ })).toBeVisible();
+    const pictures = page.locator("img[src*='exp=']");
+    await expect(phone(page).locator("img[src*='exp=']")).toHaveCount(await pictures.count());
+  });
+
+  test("the message can be copied, sent by chat and read again after a reload", async ({ page, request, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const store = await openBoard(page, request, 1006);
+    await button(page, "Prepare the message").click();
+    const { shopper_url } = store.order(1006);
+    await button(page, "Copy message").click();
+    await expect(button(page, "Copied")).toBeVisible();
+    await expect(button(page, "Copy message")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(shopper_url);
+
+    const chat = detail(page).getByRole("link", { name: "Send by chat" });
+    await expect(chat).toHaveAttribute("target", "_blank");
+    expect(decodeURIComponent((await chat.getAttribute("href")) ?? "")).toContain(shopper_url);
+    await expect(detail(page).getByText("Opens your chat app with the text filled in. You choose who gets it.")).toBeVisible();
+
+    await page.reload();
+    await expect(detail(page).getByText(/^Hi Ritu/)).toBeVisible();
+    await expect(button(page, "Prepare the message")).toHaveCount(0);
+  });
+
+  test("a browser that keeps the clipboard to itself says what to do instead", async ({ page, request }) => {
+    await page.addInitScript(() => {
+      navigator.clipboard.writeText = () => Promise.reject(new DOMException("no", "NotAllowedError"));
+    });
+    await openBoard(page, request, 1005);
+    await button(page, "Copy message").click();
+    await expect(detail(page).getByText("Copying didn't work. Select the text instead.")).toBeVisible();
+  });
+});
+
+test.describe("getting to an order", () => {
+  test("one press opens a demo store with six orders", async ({ page }) => {
+    await page.goto("/store");
+    await page.getByRole("button", { name: "Try the demo" }).click();
+    await expect(list(page).locator("li:has(img)")).toHaveCount(6);
+    await page.reload();
+    await expect(list(page).locator("li:has(img)")).toHaveCount(6);
+  });
+
+  test("a store that ran out gives way to a new one", async ({ page, request }) => {
+    const store = await openBoard(page, request);
+    await expect(list(page).locator("li:has(img)")).toHaveCount(6);
+    let isExpired = true;
+    await page.route("**/api/v1/store/**", (route) =>
+      isExpired && route.request().headers().authorization === `Bearer ${store.token}`
+        ? route.fulfill({
+            status: 401,
+            contentType: "application/problem+json",
+            body: JSON.stringify({ type: "/problems/unauthorized", title: "Unauthorized", status: 401, detail: "" }),
+          })
+        : route.continue(),
+    );
+    await page.goto(`/store/orders/${store.order(1006).id}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("This demo store has expired.");
+    await page.getByRole("button", { name: "Start a new one" }).click();
+    await expect(list(page).locator("li:has(img)")).toHaveCount(6);
+    await expect(page).toHaveURL("/store");
+    isExpired = false;
+  });
+
+  test("the list sorts by whose turn it is, and its tabs survive going back", async ({ page, request }) => {
+    await openBoard(page, request);
+    const rows = list(page).locator("li:has(img)");
+    await expect(rows).toContainText(["Ritu", "Priya", "Divya", "Neha", "Sana", "Meera"]);
+    const tabs = page.getByRole("navigation", { name: "Which orders" });
+    await expect(tabs.getByRole("link")).toHaveText(["All 6", "Your turn 3", "Waiting 1", "Done 2"]);
+    await tabs.getByRole("link", { name: "Done 2" }).click();
+    await expect(rows).toContainText(["Sana", "Meera"]);
+    await expect(tabs.getByRole("link", { name: "Done 2" })).toHaveAttribute("aria-current", "page");
+    await rows.getByRole("link", { name: /Sana/ }).click();
+    await expect(page.getByRole("heading", { name: "Relaxed knit pullover in Sage" })).toBeFocused();
+    await expect(rows).toHaveCount(2);
+    await page.goBack();
+    await page.goBack();
+    await expect(rows).toHaveCount(6);
+    await expect(page).toHaveURL("/store");
+  });
+
+  test("an order that is not here leads back to the list", async ({ page, request }) => {
+    await openBoard(page, request);
+    await page.goto("/store/orders/00000000-0000-4000-8000-000000000000");
+    const problem = page.getByRole("heading", { level: 1 });
+    await expect(problem).toHaveText("We can't find that order.");
+    const [found, orders] = await Promise.all([problem.boundingBox(), list(page).boundingBox()]);
+    expect(found?.x, "it stands where the order would").toBeCloseTo((orders?.x ?? 0) + (orders?.width ?? 0) + 24 + 16, 0);
+    await page.getByRole("link", { name: "See all orders" }).click();
+    await expect(page).toHaveURL("/store");
+  });
+
+  test("the store's key stays out of the address, the title and the console", async ({ page, request }) => {
+    const said: string[] = [];
+    page.on("console", (message) => said.push(message.text()));
+    const store = await openBoard(page, request, 1006);
+    await openOnPhone(page);
+    const shopper = new URL(store.order(1006).shopper_url).hash.slice(1);
+    for (const secret of [store.token, shopper]) {
+      expect(page.url()).not.toContain(secret);
+      expect(await page.title()).not.toContain(secret);
+      expect(said.join("\n")).not.toContain(secret);
+    }
+    await expect(page).toHaveTitle(/^Order 1006/);
+  });
+});
+
+test.describe("on every screen", () => {
+  test("the whole loop works from the keyboard", async ({ page, request }) => {
+    await openBoard(page, request);
+    const press = async (name: string | RegExp, key = "Enter") => {
+      const target = page.locator(":focus");
+      for (let i = 0; i < 25; i++) {
+        await page.keyboard.press("Tab");
+        const label = await target.evaluate((node) => node.getAttribute("aria-label") ?? node.textContent ?? "");
+        if (typeof name === "string" ? label.includes(name) : name.test(label)) return page.keyboard.press(key);
+      }
+      throw new Error(`Tab never reached ${name}.`);
+    };
+    await press(/A-line midi dress.*Ritu/);
+    await expect(page.getByRole("heading", { name: "A-line midi dress in Cobalt" })).toBeFocused();
+    await press("Prepare the message");
+    await expect(detail(page).getByText(/^Hi Ritu/)).toBeFocused();
+    await press("Open the link");
+    await expect(phone(page)).toBeFocused();
+    const cobalt = phone(page).getByRole("radio", { name: "Cobalt" });
+    await expect(cobalt).toBeVisible();
+    for (let i = 0; i < 10 && !(await cobalt.evaluate((radio) => radio === document.activeElement)); i++) {
+      await page.keyboard.press("Tab");
+    }
+    await page.keyboard.press("ArrowRight");
+    await expect(phone(page).getByRole("radio", { name: "Mustard" })).toBeChecked();
+    await press("Send it in Mustard");
+    await expect(phone(page).getByRole("heading", { name: "Thanks, Ritu." })).toBeFocused();
+    await expect(status(page)).toHaveText("Ritu said send");
+  });
+
+  test("a narrower screen gives up the list, a phone also the shopper's side", async ({ page, request }) => {
+    await openBoard(page, request, 1005);
+    await expect(list(page)).toBeVisible();
+    await expect(phone(page)).toBeVisible();
+
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await expect(list(page)).toBeHidden();
+    await expect(phone(page)).toBeVisible();
+    await page.getByRole("link", { name: "All orders" }).click();
+    await expect(list(page)).toBeVisible();
+    await expect(detail(page)).toHaveCount(0);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await list(page).getByRole("link", { name: /Neha/ }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await expect(list(page)).toBeHidden();
+    await expect(phone(page)).toHaveCount(0);
+    const shopper = detail(page).getByRole("link", { name: "Open as the shopper" });
+    await expect(shopper).toHaveAttribute("href", /\/o#/);
+    await expect(shopper).toHaveAttribute("target", "_blank");
+  });
+
+  for (const width of [320, 390, 768, 1024, 1280, 1440]) {
+    test(`nothing sticks out sideways at ${width}`, async ({ page, request }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const store = await openBoard(page, request);
+      await expect(list(page).locator("li:has(img)")).toHaveCount(6);
+      expect(await sidewaysOverflow(page)).toEqual([]);
+      for (const number of [1005, 1002]) {
+        await page.goto(`/store/orders/${store.order(number).id}`);
+        await expect(log(page).getByRole("listitem").first()).toBeVisible();
+        expect(await sidewaysOverflow(page), `${number}`).toEqual([]);
+      }
+    });
+  }
+
+  for (const width of [390, 1440]) {
+    test(`nobody is kept from using it at ${width}`, async ({ page, request }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/store");
+      await expect(page.getByRole("button", { name: "Try the demo" })).toBeVisible();
+      expect(await barriers(page), "before a store").toEqual([]);
+      const store = await openBoard(page, request);
+      await expect(list(page).locator("li:has(img)")).toHaveCount(6);
+      expect(await barriers(page), "the list").toEqual([]);
+      for (const number of [1006, 1005, 1004, 1001]) {
+        await page.goto(`/store/orders/${store.order(number).id}`);
+        await expect(log(page).getByRole("listitem").first()).toBeVisible();
+        expect(await barriers(page), `${number}`).toEqual([]);
+      }
+    });
+  }
+});

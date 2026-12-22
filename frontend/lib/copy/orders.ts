@@ -8,7 +8,8 @@ export type Look = "turn" | "waiting" | "sent" | "stopped";
 export type Status = { look: Look; text: string };
 
 type Resolution = NonNullable<Schema<"Resolution">>;
-type StoreView = Pick<Schema<"OrderFields">, "attention" | "resolution" | "message_sent_at" | "customer">;
+type Order = Schema<"OrderFields">;
+type StoreView = Pick<Order, "attention" | "resolution" | "message_sent_at" | "customer">;
 type ShopperView = Pick<Schema<"ShopperOrder">, "attention" | "resolution" | "hold_until">;
 
 export const firstName = (name: string) => name.split(" ")[0] ?? name;
@@ -41,6 +42,28 @@ export function storeStatus({ attention, resolution, message_sent_at, customer }
   const text = { address: "Address to check", no_answer: "No answer yet", none: `Waiting for ${name}` };
   return { look: attention === "none" ? "waiting" : "turn", text: text[attention] };
 }
+
+/** What the store can do about an order that came back to it. */
+export function whatToDo({
+  status,
+  attention,
+  message_sent_at,
+  customer,
+}: Pick<Order, "status" | "attention" | "message_sent_at" | "customer">): string | null {
+  if (status !== "on_hold" || !message_sent_at) return null;
+  const text = {
+    none: null,
+    address: `${firstName(customer.name)} says the address is wrong. Check it with them, then release or cancel.`,
+    no_answer: "No answer by the deadline. Send the message again, release, or cancel.",
+  };
+  return text[attention];
+}
+
+/** What is left to do with the parcel of a settled order. */
+export const packing = ({ status, current_variant }: Pick<Order, "status" | "current_variant">) =>
+  status === "released"
+    ? ([`Pack the ${current_variant.color_name} one.`, "No courier is connected in this demo."] as const)
+    : (["Nothing to pack.", "The parcel stays with you."] as const);
 
 /** `colour` is the one the order will be sent in. */
 export function shopperStatus(

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { deadline, duration, moment, recordedOn, rupees } from "@/lib/format";
+import { clock, deadline, duration, moment, recordedOn, rupees } from "@/lib/format";
 
 const india = { timeZone: "Asia/Kolkata" };
 const now = new Date("2026-12-22T06:00:00Z"); // 11:30 in India
@@ -22,6 +22,11 @@ describe("moment", () => {
   ])("%s is %s", (iso, text) => {
     expect(moment(iso, now, india)).toBe(text);
   });
+});
+
+test("a line of the log names the day only when it was not today", () => {
+  expect(clock("2026-12-22T04:10:00Z", now, india)).toBe("09:40");
+  expect(clock("2026-12-21T18:29:00Z", now, india)).toBe("21 Dec, 23:59");
 });
 
 describe("deadline", () => {

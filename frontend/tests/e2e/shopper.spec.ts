@@ -43,7 +43,7 @@ test.describe("one order, from its link to the answer", () => {
 
   test("cancelling asks first, and closing the question gives the focus back", async ({ page, request }) => {
     await openShopper(page, request);
-    const cancel = page.getByRole("button", { name: "Cancel my order" });
+    const cancel = page.getByRole("main").getByRole("button", { name: "Cancel my order" });
     const question = page.getByRole("alertdialog", { name: "Cancel your order?" });
 
     await cancel.click();
@@ -72,7 +72,7 @@ test.describe("one order, from its link to the answer", () => {
       return isOffline && !scripts.includes(pathname) ? route.abort() : route.continue();
     });
     await openShopper(page, request);
-    const cancel = page.getByRole("button", { name: "Cancel my order" });
+    const cancel = page.getByRole("main").getByRole("button", { name: "Cancel my order" });
     await cancel.click();
     await expect(page.getByRole("main").getByRole("alert")).toHaveText(
       "We can't reach the service. Check your connection and try again.",
