@@ -123,7 +123,7 @@ def test_nothing_is_started_without_credits(record, clothsy, shelf):
 
 def test_a_failed_one_is_counted_and_made_again_only_on_request(record, clothsy, api):
     clothsy.outcome = "failed"
-    record(only=1)
+    assert record(only=1)[-1] == f"{FIRST}: failed, engine-failed. Words for people."
     clothsy.outcome = "success"
     record(only=1)
     assert clothsy.count("start") == 1
