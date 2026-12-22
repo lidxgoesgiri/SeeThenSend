@@ -1,8 +1,9 @@
 # Study: are people surer about a parcel after seeing the garment worn?
 
-Written on 22 December 2026, before the first answer. The study draws from seven garments of the demo catalogue,
-`experiment_variants` in [catalog.json](../backend/app/catalog/data/catalog.json). Each has a recorded try-on that kept
-its colour. The eighth, the plum pullover, is left out because its try-on shortened the sleeves.
+Written on 22 December 2026, before the first answer. The count started again later that day, see
+[The second count](#the-second-count). The study draws from seven garments of the demo catalogue, `experiment_variants` in
+[catalog.json](../backend/app/catalog/data/catalog.json). Each has a recorded try-on that kept its colour. The eighth, the
+plum pullover, is left out because its try-on shortened the sleeves.
 
 ## Question
 
@@ -47,13 +48,25 @@ The heading of the first page and the sentence under it:
 >
 > Answer each one as if you had placed it.
 
-The consent text that follows, version 2026-12-22:
+The consent text that follows, version 2026-12-22-2:
 
-> This is a short study with six pretend orders. Nothing is bought or sent. I am 18 or older. My answers are anonymous
-> and will be published only as totals. I can stop at any time by closing this page.
+> This is a short study with six pretend orders. Nothing is bought or sent. I am a person aged 18 or older and I answer
+> for myself. My answers are anonymous and will be published only as totals. I can stop at any time by closing this page.
 
 If one of these texts or the list of garments has to change after the first answer, the version changes too, and the
 count starts again at zero.
+
+## The second count
+
+The first count, version 2026-12-22, was closed on 22 December 2026 with 21 finished sessions. Twenty of them came from
+the same version of one browser on Linux within ten minutes, up to ten at the same moment. We could not show that they
+were twenty different people, so none of its answers is used.
+
+Its totals were known when this was decided. People were 0.62 points surer for `worn` than for `listing` (95% interval
+0.12 to 1.17), and there was no clear difference between `worn` and `text` (−0.07, −0.67 to 0.52).
+
+The second count started at zero. One sentence of the consent text changed: "I am 18 or older." became "I am a person
+aged 18 or older and I answer for myself." The orders, the question, the calculation and the last day stayed the same.
 
 ## What is measured
 
@@ -87,4 +100,5 @@ answers that arrive after that moment are not counted. The code enforces this (`
 - Participants are people who were sent the link. They are not a sample of cash-on-delivery shoppers.
 - Because nothing about a person is stored, someone who takes part twice is counted twice.
 - The picture shows a model. A try-on on the shopper's own photo may work better or worse.
+- The page asks people to answer for themselves, but it cannot tell a person from a program.
 - With few participants only large differences can be seen.
