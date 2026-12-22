@@ -26,7 +26,8 @@ const scrub = (page: Page, { part, changes }: (typeof SCENES)[number]) =>
       if (!moving || !scene) throw new Error(`There is no ${part}.`);
       const frame = () => new Promise(requestAnimationFrame);
       const { top, height } = scene.getBoundingClientRect();
-      const steps = Array.from({ length: 16 }, (_, i) => top + scrollY - innerHeight + ((height + innerHeight) * i) / 15);
+      // Close enough together for the shortest move, a bar that grows within a tenth of the screen.
+      const steps = Array.from({ length: 31 }, (_, i) => top + scrollY - innerHeight + ((height + innerHeight) * i) / 30);
       const look = async (y: number) => {
         scrollTo({ top: y, behavior: "instant" });
         await frame();
@@ -224,7 +225,7 @@ test.describe("on a device without a wish", () => {
       const turned = (part: string) => page.locator(part).evaluate((it) => getComputedStyle(it).rotate);
 
       const enter = page.locator("#open").getByRole("button");
-      await page.locator("#why").getByRole("link").focus();
+      await page.locator("#meas").getByRole("link").focus();
       await bringIn(enter);
       expect(await turned(".gate .flap.first")).toMatch(/ -?\d/);
       await page.keyboard.press("Tab");

@@ -1,10 +1,10 @@
 "use client";
 
 import "@/styles/scenes/measurements.css";
+import Link from "next/link";
 import useSWR from "swr";
 import { api, type ApiError, type Schema } from "@/lib/api/client";
 import { measures } from "@/lib/evidence";
-import { count } from "@/lib/format";
 import { order } from "@/lib/motion/order";
 
 /** Asked for as soon as the page opens, which also wakes the database for whoever tries the demo next. */
@@ -22,19 +22,25 @@ export function Measurements() {
             Measured, including what went wrong.
           </h2>
           <p className="max-w-[40ch]">Every number says how many runs it comes from.</p>
+          <Link
+            href="/evidence"
+            className="inline-flex min-h-11 items-center justify-self-start font-medium underline-offset-4"
+          >
+            See all measurements
+          </Link>
         </div>
         <div className="measured relative overflow-hidden bg-paper" aria-busy={!data && !error} style={order(undefined, lines)}>
           <span className="scan" />
           {!data && error ? (
             <p className="px-4 py-5 md:px-5">We can&apos;t read the measurements right now.</p>
           ) : (
-            groups.map(({ title, runs, rows }) => {
+            groups.map(({ title, amount, rows }) => {
               line += 1;
               return (
                 <div key={title}>
                   <div className="flex min-h-11 items-end justify-between gap-4 px-4 pb-1.5 text-small md:px-5">
                     <h3 className="font-bold">{title}</h3>
-                    {runs !== undefined && <p className="text-caption">{count(runs, "run")}</p>}
+                    <p className="text-caption">{amount}</p>
                   </div>
                   <dl>
                     {rows.map(({ name, value, part }) => (

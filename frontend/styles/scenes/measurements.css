@@ -1,10 +1,10 @@
 /* A line passes down the panel, and every bar grows as it is passed. Adapted from the 8B templates; see
    THIRD_PARTY_NOTICES.md. */
 @layer template.sections {
-  .measured .bar {
+  :is(.measured, .report) .bar {
     transform-origin: 0 50%;
   }
-  .measured .scan {
+  :is(.measured, .report) .scan {
     position: absolute;
     inset: 0;
     z-index: 1;
@@ -16,6 +16,19 @@
 
 @layer template.scenes {
   @media (prefers-reduced-motion: no-preference) {
+    /* On the page with all the measurements the line does not follow the wheel: it passes once, when it is seen. */
+    :root[data-motion="on"] .report[data-scan] {
+      .scan {
+        animation: scan-passes 900ms linear both;
+      }
+      .bar {
+        /* A bar lies at the bottom of its line. */
+        animation: bar-grows 260ms var(--settle) calc(900ms * (var(--i) + 0.75) / var(--n)) both;
+      }
+      &[data-scan="waiting"] :is(.scan, .bar) {
+        animation-play-state: paused;
+      }
+    }
     @supports (animation-timeline: view()) and (animation-range: entry) {
       :root[data-motion="on"] {
         .measured {

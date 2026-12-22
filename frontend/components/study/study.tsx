@@ -60,6 +60,9 @@ export function Study() {
           Thank you.
         </h1>
         <p className="text-lead">That was the last of the six orders.</p>
+        <Link href="/evidence#study" className={buttonVariants({ variant: "outline", className: "mt-3 justify-self-start" })}>
+          See what people answered
+        </Link>
       </div>
     );
   }

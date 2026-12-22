@@ -10,6 +10,7 @@ const PAGES = [
   { href: "/store", name: "Orders" },
   { href: "/shop", name: "Shop" },
   { href: "/store/rules", name: "Rules" },
+  { href: "/evidence", name: "Measurements" },
 ] as const;
 
 export function TopBar() {
@@ -28,7 +29,7 @@ export function TopBar() {
             Loom &amp; Lane <span className="text-small font-normal tracking-normal text-caption">demo store</span>
           </p>
         </div>
-        <nav aria-label="Store" className="flex gap-x-5">
+        <nav aria-label="Store" className="flex gap-x-5 max-[359px]:gap-x-3">
           {PAGES.map(({ href, name }) => (
             <Link
               key={href}
