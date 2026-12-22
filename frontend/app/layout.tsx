@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Schibsted_Grotesk } from "next/font/google";
+import { ApiRoot } from "@/components/api-root";
 import { MotionRoot } from "@/components/motion/motion-root";
+import { SkipLink } from "@/components/skip-link";
 import { MOTION_SCRIPT } from "@/lib/motion/preference";
 import "./globals.css";
 
@@ -23,14 +25,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: MOTION_SCRIPT }} />
       </head>
       <body>
-        <a
-          href="#main"
-          className="fixed top-2 left-2 z-50 -translate-y-20 bg-ink px-4 py-3 font-semibold text-paper focus:translate-y-0"
-        >
-          Skip to the content
-        </a>
+        <SkipLink />
         <MotionRoot />
-        {children}
+        <ApiRoot>{children}</ApiRoot>
         {process.env.NEXT_PUBLIC_API_MODE === "fixtures" && (
           <p className="pointer-events-none fixed bottom-2 left-2 z-50 border border-ink bg-paper px-2 py-1 text-label">
             Sample data

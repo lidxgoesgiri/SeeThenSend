@@ -7,12 +7,15 @@
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    /* Buttons answer a tap themselves. */
+    -webkit-tap-highlight-color: transparent;
   }
   body {
     margin: 0;
     background: var(--ground);
     color: var(--ink);
     font: 400 1rem/1.5 var(--font-sans);
+    overflow-wrap: break-word;
     -webkit-font-smoothing: antialiased;
   }
   img,
@@ -39,6 +42,9 @@
   h3 {
     font: inherit;
     text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
   }
   fieldset {
     min-width: 0;
@@ -67,6 +73,14 @@
     padding: 0;
     background: none;
     cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  a,
+  button,
+  label,
+  summary {
+    touch-action: manipulation;
   }
   table {
     border-collapse: collapse;
@@ -80,6 +94,10 @@
   :focus-visible {
     outline: 2px solid var(--ink);
     outline-offset: 3px;
+  }
+  /* Only the skip link brings the focus here, to go on from here. */
+  main:focus {
+    outline: none;
   }
   /* Put this on a dark surface, where an ink outline would not be seen. */
   .on-ink :focus-visible {

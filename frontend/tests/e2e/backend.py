@@ -40,4 +40,5 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as scratch:
         catalog.FOLDER = Path(shutil.copytree(catalog.FOLDER, Path(scratch) / "data"))
         record_everything(catalog.FOLDER)
-        uvicorn.run("app.main:app", port=int(sys.argv[1]), log_level="warning")
+        # The default closes a connection after five quiet seconds, sometimes just as the frontend uses it again.
+        uvicorn.run("app.main:app", port=int(sys.argv[1]), log_level="warning", timeout_keep_alive=300)

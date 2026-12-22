@@ -1,36 +1,26 @@
-import type { Schema } from "@/lib/api/client";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
+const EDGE = "pointer-events-none absolute inset-2.5 border-2 transition-opacity duration-200";
+
 type ProofFrameProps = {
-  image: Schema<"ImageRef">;
   /** Dashed while the garment still waits for an answer, solid once it has one, none where nobody is asked. */
   edge?: "waiting" | "settled" | "none";
-  caption?: string;
   className?: string;
+  children: ReactNode;
 };
 
 /** A picture of a garment the way a print shop shows a proof: whole, upright, on a quiet ground. */
-export function ProofFrame({ image, edge = "none", caption, className }: ProofFrameProps) {
+export function ProofFrame({ edge = "none", className, children }: ProofFrameProps) {
   return (
-    <figure className="grid gap-2">
-      <div className={cn("relative aspect-3/4 bg-photo", className)}>
-        <img
-          src={image.url}
-          alt={image.alt}
-          width={image.width}
-          height={image.height}
-          className="absolute inset-0 size-full object-contain"
-        />
-        {edge !== "none" && (
-          <span
-            className={cn(
-              "pointer-events-none absolute inset-2.5 border-2",
-              edge === "waiting" ? "border-dashed border-hold" : "border-ink",
-            )}
-          />
-        )}
-      </div>
-      {caption && <figcaption className="text-small text-caption">{caption}</figcaption>}
-    </figure>
+    <div data-slot="proof" className={cn("relative bg-photo", className)}>
+      {children}
+      {edge !== "none" && (
+        <>
+          <span className={cn(EDGE, "border-dashed border-hold", edge === "settled" && "opacity-0")} />
+          <span className={cn(EDGE, "border-ink", edge === "waiting" && "opacity-0")} />
+        </>
+      )}
+    </div>
   );
 }

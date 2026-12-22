@@ -34,3 +34,19 @@ export function Button({ className, variant, size, ...props }: ButtonProps) {
     />
   );
 }
+
+/** For the smaller choices next to a button: an underlined line that is still as tall as a finger. */
+export function TextButton({ className, ...props }: ButtonPrimitive.Props) {
+  return (
+    <ButtonPrimitive
+      data-slot="text-button"
+      className={(state) =>
+        cn(
+          "min-h-11 text-left text-small font-medium underline underline-offset-4 active:text-caption data-disabled:text-caption",
+          typeof className === "function" ? className(state) : className,
+        )
+      }
+      {...props}
+    />
+  );
+}
