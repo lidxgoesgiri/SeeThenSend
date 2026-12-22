@@ -14,12 +14,14 @@ try-on API.
 |---|---|
 | [`api/`](api/openapi.yaml) | The OpenAPI 3.1 contract. It is changed first; tests check every response against it. |
 | [`backend/`](backend/README.md) | FastAPI service with Postgres |
+| [`frontend/`](frontend/README.md) | Next.js site: the store's board and the shopper's page |
 | [`docs/`](docs/experiment-protocol.md) | The protocol of a small study: are people surer about a parcel after seeing the garment worn? |
 
 ## Earlier work
 
 The error format, link signing, request envelope and contract test are adapted from my earlier project
-[Proofroom](https://github.com/lidxgoesgiri/proofroom). Everything else was written for this event.
+[Proofroom](https://github.com/lidxgoesgiri/proofroom). Parts of the site's layout and motion are adapted from the
+MIT-licensed [8B website templates](frontend/THIRD_PARTY_NOTICES.md). Everything else was written for this event.
 
 ## Licence
 
