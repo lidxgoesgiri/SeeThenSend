@@ -21,8 +21,8 @@ The words are the same every time. Only the picture differs:
 | Kind | Orders | Picture |
 |---|---|---|
 | `text` | 2 | none |
-| `listing` | 2 | the product photo |
-| `worn` | 2 | the recorded try-on of that garment on a model, marked "AI-generated try-on" |
+| `listing` | 2 | the product photo, with "AI-generated picture of the garment." under it |
+| `worn` | 2 | the recorded try-on of that garment on a model, with "AI-generated try-on. The real fit may differ." under it |
 
 Chance decides for every session which garment gets which kind, and in which order they appear (`plan` in
 [service.py](../backend/app/experiment/service.py)). The participant is not told that there are kinds.
@@ -37,7 +37,17 @@ The question, from 1 (not sure at all) to 7 (completely sure):
 
 > How sure are you that you would accept and pay for this parcel at your door?
 
-The consent text, version 2026-12-22:
+The three answers to choose from:
+
+> Send it · Send another colour · Cancel it
+
+The heading of the first page and the sentence under it:
+
+> Six pretend orders
+>
+> Answer each one as if you had placed it.
+
+The consent text that follows, version 2026-12-22:
 
 > This is a short study with six pretend orders. Nothing is bought or sent. I am 18 or older. My answers are anonymous
 > and will be published only as totals. I can stop at any time by closing this page.
