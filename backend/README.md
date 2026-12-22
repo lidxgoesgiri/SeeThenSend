@@ -29,6 +29,8 @@ runs formatting, lint, the security linter, the contract linter (`npm ci` in `..
 a real Postgres (`TEST_DATABASE_URL`, default `sts_test` above), no network and no real time. They run in four processes,
 and each makes its own database next to that one (`sts_test_gw0` and so on).
 
+With `--release` it also fails while a picture of the catalogue is a placeholder. At the moment they all are.
+
 ## What happens to a photo
 
 1. **It is checked and cleaned.** The shopper confirms that she is an adult and that it is her own photo. The type is read

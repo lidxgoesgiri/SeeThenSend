@@ -15,6 +15,7 @@ CHECKS = {
     "security": (BACKEND, [*PYTHON, "bandit", "-q", "-ll", "-c", "pyproject.toml", "-r", "app", "cmd"]),
     "contract": (BACKEND.parent / "api", [shutil.which("npm") or "npm", "run", "--silent", "lint"]),
     "tests": (BACKEND, [*PYTHON, "pytest", "-n", "4"]),  # every worker has its own database
+    "release": (BACKEND, [*PYTHON, "pytest", "-m", "release"]),
 }
 
 
@@ -26,8 +27,10 @@ def run(name: str) -> tuple[bool, str]:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--only", nargs="+", choices=CHECKS, default=list(CHECKS))
-    names = parser.parse_args().only
+    parser.add_argument("--only", nargs="+", choices=CHECKS, default=[c for c in CHECKS if c != "release"])
+    parser.add_argument("--release", action="store_true", help="also fail while a picture is a placeholder")
+    args = parser.parse_args()
+    names = args.only + ["release"] * args.release
     failed = False
     with ThreadPoolExecutor() as pool:
         for name, (ok, output) in zip(names, pool.map(run, names), strict=True):
