@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request
 
 from app.catalog import service as catalog
-from app.catalog.model import Picture
+from app.catalog.model import SET_ASIDE, Picture
 from app.order import rules, service
 from app.order.model import (
     Address,
@@ -95,10 +95,10 @@ def _option(item: catalog.Item, tryon: TryOn | None) -> ShopperOption:
 
 
 def _picture(item: catalog.Item, tryon: TryOn | None) -> Picture:
-    """The shopper herself, unless the garment came out in another colour than the one she would get."""
+    """The shopper herself, unless the garment came out in another colour or with shorter sleeves than she would get."""
     if tryon is None or tryon.image is None:
         return item.best
-    if tryon.verdict == "shifted":
-        return item.best.model_copy(update={"note": "color_shifted"})
+    if tryon.verdict in SET_ASIDE:
+        return item.best.model_copy(update={"note": SET_ASIDE[tryon.verdict]})
     note = "color_unchecked" if tryon.verdict == "unmeasured" else None
     return Picture(kind="on_you", image=tryon.image, note=note)

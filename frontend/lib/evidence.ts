@@ -113,11 +113,12 @@ export function colour(evidence: Evidence | undefined): Finding {
     finding: known
       ? `${known.match} of ${known.n} kept the garment's colour.`
       : found && tooFew(found.n, "No colour has been measured yet.", "how well the colour is kept"),
-    title: "How well the colour was kept",
+    title: "How close it came to the garment",
     amount: runsOf(found?.n),
     rows: [
       of("Kept the colour", known?.match),
       of("Another colour", known?.shifted),
+      of("Sleeves too short", known?.shortened),
       { name: "Half differ by less than", value: found && (known?.median_de00 == null ? null : inDeltaE(known.median_de00)) },
       { name: "Set aside above", value: found && inDeltaE(found.threshold_de00) },
       { name: "Could not be measured", value: found && String(found.unmeasured) },

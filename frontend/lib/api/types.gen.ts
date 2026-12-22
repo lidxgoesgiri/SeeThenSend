@@ -530,10 +530,10 @@ export interface components {
             kind: "on_you" | "on_model" | "on_sample" | "garment";
             image: components["schemas"]["ImageRef"];
             /**
-             * @description `color_shifted`: the try-on on the shopper's photo came out in a different colour, so this picture is shown instead. `color_unchecked`: the colour could not be measured.
+             * @description `color_shifted`: the try-on on the shopper's photo came out in a different colour, so this picture is shown instead. `sleeves_shortened`: the same, because its sleeves came out clearly too short. `color_unchecked`: the colour could not be measured.
              * @enum {string|null}
              */
-            note: "color_shifted" | "color_unchecked" | null;
+            note: "color_shifted" | "sleeves_shortened" | "color_unchecked" | null;
             /**
              * Format: date-time
              * @description When a try-on from the catalogue was made. Null for every other picture.
@@ -786,8 +786,11 @@ export interface components {
                 action: "retry" | "new_photo" | "none";
             } | null;
         };
-        /** @enum {string|null} */
-        Verdict: "match" | "shifted" | "unmeasured" | null;
+        /**
+         * @description How the garment in the result compares with the garment photo. `shifted`: another colour. `shortened`: the right colour, but bare arm shows where the garment has sleeve. `unmeasured`: too little of the picture changed.
+         * @enum {string|null}
+         */
+        Verdict: "match" | "shifted" | "shortened" | "unmeasured" | null;
         Answer: {
             /** @enum {string} */
             answer: "send" | "cancel" | "address_wrong";
@@ -808,6 +811,8 @@ export interface components {
                 median_de00: number | null;
                 match: number;
                 shifted: number;
+                /** @description Those among `match` whose sleeves came out too short */
+                shortened: number;
                 unmeasured: number;
                 threshold_de00: number;
             };

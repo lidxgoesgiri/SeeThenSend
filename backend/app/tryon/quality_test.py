@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from app.catalog import service as catalog
 from app.testkit import images
 from app.tryon import quality
 
@@ -51,6 +52,13 @@ def measured(garment_color: str, worn_color: str, **kw) -> quality.Quality:
     return quality.measure(garment, images.jpeg(SHOPPER), images.jpeg(images.worn(SHOPPER, worn_color)))
 
 
+def pullover(sleeves: float, **pose) -> quality.Quality:
+    """Somebody in a white T-shirt tries on a plum pullover."""
+    before, after = images.posed("#F4F4F2", 0.35, **pose), images.posed("#6B3A6B", sleeves, **pose)
+    garment = images.garment("#6B3A6B", "pullover")
+    return quality.measure(images.jpeg(garment), images.jpeg(before), images.jpeg(after))
+
+
 def lab(color: str) -> np.ndarray:
     return quality.lab(Image.new("RGB", (1, 1), color))[0, 0]
 
@@ -98,3 +106,44 @@ def test_a_result_in_another_size_is_still_compared():
     big = images.worn(SHOPPER, "#1F6F78").resize((1800, 2400))
     found = quality.measure(images.jpeg(images.garment("#1F6F78")), images.jpeg(SHOPPER), images.jpeg(big))
     assert found.verdict == "match"
+
+
+# --- sleeves ----------------------------------------------------------------------------------------------------------
+
+SKIN_WALL = "#C2946F"
+
+
+@pytest.mark.parametrize("arms", [(5, 0), (15, 15), (10, -5)])
+@pytest.mark.parametrize("sleeves", [0.3, 0.45, 0.55])
+def test_sleeves_that_leave_the_arm_bare_are_too_short(sleeves, arms):
+    found = pullover(sleeves, arms=arms)
+    assert found.verdict == "shortened"
+    assert found.drift_de00 < 2  # the colour is right
+
+
+@pytest.mark.parametrize("wall", ["#DDE3E6", SKIN_WALL])
+@pytest.mark.parametrize("arms", [(5, 0), (15, 15), (30, -10), (40, 40), (40, -70), (35, -140), (65, -15), (90, 90)])
+def test_no_pose_makes_the_right_sleeves_too_short(arms, wall):
+    assert pullover(1, arms=arms, wall=wall).verdict == "match"
+
+
+@pytest.mark.parametrize("arms", [(20, -80), (40, -80), (60, -60), (70, -100)])
+def test_planks_in_the_colour_of_skin_are_no_bare_arms(arms):
+    assert pullover(1, arms=arms, stripes=SKIN_WALL).verdict == "match"
+
+
+def test_nothing_is_said_about_sleeves_when_the_wall_looks_like_skin():
+    assert pullover(0.5, wall=SKIN_WALL).verdict == "match"
+
+
+def test_every_recorded_try_on_would_be_judged_the_same_today():
+    stock = catalog.load()
+    judged = {}
+    for name, render in stock.renders.items():
+        variant, _, person = name.partition("--")
+        garment, result = stock.items[variant].garment_file, stock.files[render.file]
+        judged[name] = quality.measure(garment.data, stock.people[person].data, result.data)
+    assert {n: (q.verdict, q.drift_de00) for n, q in judged.items()} == {
+        n: (r.verdict, r.drift_de00) for n, r in stock.renders.items()
+    }
+    assert [n for n, q in judged.items() if q.verdict == "shortened"] == ["pullover-plum--model"]

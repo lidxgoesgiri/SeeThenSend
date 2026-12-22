@@ -23,6 +23,7 @@ describe("what the shopper can do about a preview", () => {
   const tryon = (status: Schema<"TryOnStatus">) => ({ id: "2f0c1e0a-0000-4000-8000-000000000001", status });
   const onYou = { ...plum().picture, kind: "on_you", recorded_at: null } as const;
   const wrongColour = { ...plum().picture, note: "color_shifted" } as const;
+  const shortSleeves = { ...plum().picture, note: "sleeves_shortened" } as const;
 
   test.each<[string, Partial<Order>, Partial<Option>, Preview]>([
     ["there is no photo yet", {}, {}, "add-photo"],
@@ -33,6 +34,7 @@ describe("what the shopper can do about a preview", () => {
     ["they see themselves", { photo }, { tryon: tryon("ready"), picture: onYou }, "change-photo"],
     ["they see themselves, nothing left to try", { photo, live_tryon: usedUp }, { tryon: tryon("ready"), picture: onYou }, "none"],
     ["it came out in another colour", { photo }, { tryon: tryon("ready"), picture: wrongColour }, "set-aside"],
+    ["it came out with short sleeves", { photo }, { tryon: tryon("ready"), picture: shortSleeves }, "set-aside"],
     ["it failed", { photo }, { tryon: tryon("failed") }, "failed"],
     ["it was deleted with the photo", {}, { tryon: tryon("deleted") }, "add-photo"],
     ["nothing is left and this colour was never tried", { live_tryon: usedUp }, {}, "unavailable"],

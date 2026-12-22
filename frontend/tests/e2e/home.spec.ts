@@ -154,7 +154,7 @@ test.describe("the measurements", () => {
   const panel = (page: Page) => page.locator(".measured");
   const few = {
     latency: { n: 4, excluded: 0, p50_ms: null, p95_ms: null, min_ms: 12_000, max_ms: 30_000 },
-    colour: { n: 4, median_de00: 2, match: 4, shifted: 0, unmeasured: 0, threshold_de00: 8 },
+    colour: { n: 4, median_de00: 2, match: 4, shifted: 0, shortened: 0, unmeasured: 0, threshold_de00: 8 },
     outcomes: { ready: 4, failed: {} },
     updated_at: "2026-12-22T10:00:00Z",
   } satisfies Schema<"TryOnEvidence">;

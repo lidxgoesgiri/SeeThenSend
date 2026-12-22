@@ -118,6 +118,7 @@ const PREVIEWS = {
     { kind: "on_you", image: onYou, recorded_at: null, note: "color_unchecked" },
   ),
   shifted: tried("shifted", { image: onYou, verdict: "shifted", drift_de00: 14.2 }, { note: "color_shifted" }),
+  shortened: tried("shortened", { image: onYou, verdict: "shortened", drift_de00: 1.1 }, { note: "sleeves_shortened" }),
   making: tried("making", { status: "rendering", elapsed_ms: 14_000, poll_after_ms: 2500 }),
   retry: failed("retry", "engine-failed", "This preview did not work out. Please try again.", "retry"),
   "new-photo": failed(

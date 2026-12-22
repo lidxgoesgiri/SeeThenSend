@@ -37,17 +37,19 @@ def test_only_listed_pictures_are_served(api, name):
     assert api.get(f"/catalog/images/{name}").status_code == 404
 
 
-def test_a_recorded_tryon_is_offered_only_when_its_colour_held(api, shelf):
+def test_a_recorded_tryon_is_offered_only_when_colour_and_sleeves_held(api, shelf):
     shelf.record("kurta-teal", "model", "match")
     shelf.record("kurta-teal", "sample", "unmeasured")
     shelf.record("kurta-maroon", "model", "shifted")
     shelf.record("tee-rust", "model", status="failed", error_code="engine-failed", file=None, sha256=None, verdict=None)
     shelf.record("tee-forest", "model", status="pending", file=None, sha256=None, verdict=None, drift_de00=None)
-    kurta, tee = api.get("/catalog").json()["products"][:2]
+    shelf.record("pullover-plum", "model", "shortened")
+    kurta, tee, _, pullover = api.get("/catalog").json()["products"]
     teal, maroon = kurta["variants"]
     assert (teal["on_model"]["kind"], teal["on_model"]["note"]) == ("on_model", None)
     assert (teal["on_sample"]["kind"], teal["on_sample"]["note"]) == ("on_sample", "color_unchecked")
     assert (maroon["on_model"], tee["variants"][0]["on_model"], tee["variants"][1]["on_model"]) == (None, None, None)
+    assert pullover["variants"][0]["on_model"] is None
 
 
 def test_a_recorded_tryon_says_when_it_was_made(shopper, shelf, time):

@@ -1,7 +1,7 @@
-"""Did the garment keep its colour? Compares the garment photo with the area that changed on the person.
+"""Did the garment keep its colour and sleeves? Compares its photo with the area that changed on the person.
 
-Colour only: shape, length and pattern are not measured. The limits in config.py were tuned on 34 recorded try-ons with
-exactly this arithmetic, so a change here means tuning them again."""
+Fit, hem and pattern are not measured. The colour limits in config.py were tuned on 34 recorded try-ons with exactly
+this arithmetic, so a change here means tuning them again."""
 
 import io
 from dataclasses import dataclass
@@ -11,10 +11,12 @@ from PIL import Image, ImageDraw, ImageOps
 
 from app.catalog.model import Verdict
 from app.platform import config
+from app.tryon import sleeves
 
 _SIDE, _SMOOTH = 256, Image.Resampling.LANCZOS
 _BACKDROP_TOLERANCE, _GARMENT_MIN_SHARE, _MARK = 28, 0.05, (255, 0, 255)
 _CLUSTERS, _ROUNDS, _SAMPLE = 4, 15, 6000
+_CLOTH_MAX_DISTANCE = 22.0
 
 _XYZ = np.array(
     [[0.4124564, 0.2126729, 0.0193339], [0.3575761, 0.7151522, 0.1191920], [0.1804375, 0.0721750, 0.9503041]]
@@ -31,15 +33,18 @@ class Quality:
 def measure(garment: bytes, person: bytes, result: bytes) -> Quality:
     before = _open(person)
     before.thumbnail((_SIDE, _SIDE), _SMOOTH)
-    after = _open(result).resize(before.size, _SMOOTH)
-    worn = _changed(lab(before), lab(after))
-    if len(worn) / (before.width * before.height) < config.ZONE_MIN_SHARE:
+    after = lab(_open(result).resize(before.size, _SMOOTH))
+    changed = _changed(lab(before), after)
+    if changed.mean() < config.ZONE_MIN_SHARE:
         return Quality("unmeasured", None)
-    wanted = _main_colour(garment)
-    colours, shares = _clusters(worn)
+    wanted, cloth = _garment(garment)
+    colours, shares = _clusters(after[changed])
     seen = [c for c, share in zip(colours, shares, strict=True) if share >= config.CLUSTER_MIN_SHARE]
     drift = round(min(ciede2000(wanted, c) for c in seen), 2)
-    return Quality("match" if drift <= config.DRIFT_MAX_DE00 else "shifted", drift)
+    if drift > config.DRIFT_MAX_DE00:
+        return Quality("shifted", drift)
+    worn = changed & (sleeves.distance(after, wanted) < _CLOTH_MAX_DISTANCE)
+    return Quality("shortened" if sleeves.too_short(cloth, worn, after) else "match", drift)
 
 
 def _open(data: bytes) -> Image.Image:
@@ -47,16 +52,17 @@ def _open(data: bytes) -> Image.Image:
 
 
 def _changed(before: np.ndarray, after: np.ndarray) -> np.ndarray:
-    """The colours of the result where it clearly differs from the photo, without single stray pixels."""
+    """Where the result clearly differs from the photo, without single stray pixels."""
     differs = (np.sqrt(((before - after) ** 2).sum(-1)) > config.ZONE_CHANGE_DE76).astype(float)
     p = np.pad(differs, 1)
     h, w = p.shape
     near = sum(p[1 + i : h - 1 + i, 1 + j : w - 1 + j] for i in (-1, 0, 1) for j in (-1, 0, 1)) / 9
-    return after[near > 0.6]
+    return near > 0.6
 
 
-def _main_colour(garment: bytes) -> np.ndarray:
-    im = _open(garment)
+def _garment(photo: bytes) -> tuple[np.ndarray, np.ndarray]:
+    """Its main colour, and where in the photo it is."""
+    im = _open(photo)
     im.thumbnail((_SIDE, _SIDE), _SMOOTH)
     flooded, (w, h) = im.copy(), im.size
     for spot in ((1, 1), (w - 2, 1), (1, h - 2), (w - 2, h - 2), (w // 2, 1), (1, h // 2), (w - 2, h // 2)):
@@ -64,7 +70,9 @@ def _main_colour(garment: bytes) -> np.ndarray:
             ImageDraw.floodfill(flooded, spot, _MARK, thresh=_BACKDROP_TOLERANCE)
     cloth = ~(np.asarray(flooded) == np.array(_MARK)).all(-1)
     colours = lab(im)
-    return _clusters(colours[cloth] if cloth.mean() > _GARMENT_MIN_SHARE else colours.reshape(-1, 3))[0][0]
+    if cloth.mean() <= _GARMENT_MIN_SHARE:
+        cloth[:] = True
+    return _clusters(colours[cloth])[0][0], cloth
 
 
 def _clusters(pixels: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

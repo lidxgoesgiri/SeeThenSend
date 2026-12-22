@@ -5,7 +5,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-Verdict = Literal["match", "shifted", "unmeasured"]
+Verdict = Literal["match", "shifted", "shortened", "unmeasured"]
+Note = Literal["color_shifted", "sleeves_shortened", "color_unchecked"]
+SET_ASIDE: dict[Verdict, Note] = {"shifted": "color_shifted", "shortened": "sleeves_shortened"}  # these are not shown
 
 
 class ImageRef(BaseModel):
@@ -19,7 +21,7 @@ class ImageRef(BaseModel):
 class Picture(BaseModel):
     kind: Literal["on_you", "on_model", "on_sample", "garment"]
     image: ImageRef
-    note: Literal["color_shifted", "color_unchecked"] | None = None
+    note: Note | None = None
     recorded_at: datetime | None = None
 
 

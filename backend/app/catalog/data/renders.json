@@ -81,7 +81,7 @@
     "sha256": "410c565846a3ae4149e7034e8c0df0ade05a1587c196c4ceabb111499929271b",
     "width": 1200,
     "height": 1600,
-    "verdict": "match",
+    "verdict": "shortened",
     "drift_de00": 1.11,
     "latency_ms": 22003,
     "poll_gap_ms": 5310,

@@ -167,6 +167,12 @@ describe("pictures", () => {
       "AI-generated try-on. The real fit may differ. The colour in this picture is wrong.",
     ],
     [
+      "a try-on whose sleeves came out short",
+      { kind: "on_you", recorded_at: null, note: "sleeves_shortened" },
+      true,
+      "AI-generated try-on. The real fit may differ. The sleeves in this picture are too short.",
+    ],
+    [
       "a model, shown because the shopper's own came out wrong",
       { note: "color_shifted" },
       true,

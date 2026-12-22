@@ -838,9 +838,10 @@ components:
         note:
           description: >-
             `color_shifted`: the try-on on the shopper's photo came out in a different colour, so this picture is
-            shown instead. `color_unchecked`: the colour could not be measured.
+            shown instead. `sleeves_shortened`: the same, because its sleeves came out clearly too short.
+            `color_unchecked`: the colour could not be measured.
           type: [string, "null"]
-          enum: [color_shifted, color_unchecked, null]
+          enum: [color_shifted, sleeves_shortened, color_unchecked, null]
         recorded_at:
           description: When a try-on from the catalogue was made. Null for every other picture.
           type: [string, "null"]
@@ -1328,8 +1329,11 @@ components:
             - type: "null"
 
     Verdict:
+      description: >-
+        How the garment in the result compares with the garment photo. `shifted`: another colour. `shortened`: the right
+        colour, but bare arm shows where the garment has sleeve. `unmeasured`: too little of the picture changed.
       type: [string, "null"]
-      enum: [match, shifted, unmeasured, null]
+      enum: [match, shifted, shortened, unmeasured, null]
 
     Answer:
       type: object
@@ -1361,12 +1365,16 @@ components:
         colour:
           type: object
           additionalProperties: false
-          required: [n, median_de00, match, shifted, unmeasured, threshold_de00]
+          required: [n, median_de00, match, shifted, shortened, unmeasured, threshold_de00]
           properties:
             n: { type: integer, minimum: 0 }
             median_de00: { type: [number, "null"], minimum: 0 }
             match: { type: integer, minimum: 0 }
             shifted: { type: integer, minimum: 0 }
+            shortened:
+              type: integer
+              minimum: 0
+              description: Those among `match` whose sleeves came out too short
             unmeasured: { type: integer, minimum: 0 }
             threshold_de00: { type: number }
         outcomes:

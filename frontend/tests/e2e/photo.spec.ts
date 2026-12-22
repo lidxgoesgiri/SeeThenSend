@@ -273,16 +273,21 @@ test.describe("a preview on the shopper's own photo", () => {
 test.describe("rare outcomes from the sample data", () => {
   test.beforeEach(({ page }) => answerWithSampleData(page));
 
-  test("a preview in the wrong colour never takes the frame by itself", async ({ page }) => {
-    await page.goto("/o#shifted");
-    await expect(page.getByText("Your preview came out in the wrong colour, so we're not using it.")).toBeVisible();
-    await expect(picture(page)).toHaveAttribute("alt", /^AI-generated try-on: (?!.*your photo)/);
-    await button(page, "Show it anyway").click();
-    await expect(picture(page)).toHaveAttribute("alt", /on your photo$/);
-    await expect(page.getByText("AI-generated try-on. The real fit may differ. The colour in this picture is wrong.")).toBeVisible();
-    await button(page, "Hide it").click();
-    await expect(picture(page)).not.toHaveAttribute("alt", /your photo/);
-  });
+  for (const [state, news, note] of [
+    ["shifted", "Your preview came out in the wrong colour, so we're not using it.", "The colour in this picture is wrong."],
+    ["shortened", "Your preview came out with sleeves that are too short, so we're not using it.", "The sleeves in this picture are too short."],
+  ] as const) {
+    test(`a preview that came out ${state} never takes the frame by itself`, async ({ page }) => {
+      await page.goto(`/o#${state}`);
+      await expect(page.getByText(news)).toBeVisible();
+      await expect(picture(page)).toHaveAttribute("alt", /^AI-generated try-on: (?!.*your photo)/);
+      await button(page, "Show it anyway").click();
+      await expect(picture(page)).toHaveAttribute("alt", /on your photo$/);
+      await expect(page.getByText(`AI-generated try-on. The real fit may differ. ${note}`)).toBeVisible();
+      await button(page, "Hide it").click();
+      await expect(picture(page)).not.toHaveAttribute("alt", /your photo/);
+    });
+  }
 
   test("a colour nobody could check is said in the caption", async ({ page }) => {
     await page.goto("/o#unchecked");
@@ -347,7 +352,7 @@ test.describe("rare outcomes from the sample data", () => {
   });
 
   test("nobody is kept from using it", async ({ page }) => {
-    for (const state of ["making", "shifted", "retry", "off", "tried"]) {
+    for (const state of ["making", "shifted", "shortened", "retry", "off", "tried"]) {
       await page.goto(`/o#${state}`);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       expect(await barriers(page), state).toEqual([]);
