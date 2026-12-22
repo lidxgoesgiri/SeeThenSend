@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -81,6 +82,25 @@ def test_settings_do_not_print_their_secrets():
     assert not [k for k in ("HMAC_SECRET", "CRON_SECRET", "CLOTHSY_API_KEY", "PROXY_SECRET") if GOOD[k] in shown]
     assert "db-password" not in shown
     assert GOOD["LIVE_ACCESS_CODE"] not in shown
+
+
+def test_what_is_uploaded_is_enough_to_start_and_nothing_more(tmp_path):
+    backend, copy = Path(__file__).resolve().parents[2], tmp_path / "copy"
+    git = ["git", f"--git-dir={tmp_path / 'git'}", f"--work-tree={backend}"]  # it reads such a list the same way
+    subprocess.run([*git, "init", "-q"], check=True)
+    listing = [*git, "ls-files", "--others", f"--exclude-from={backend / '.vercelignore'}"]
+    names = subprocess.run(listing, cwd=backend, check=True, capture_output=True, text=True).stdout.split()
+    assert {n for n in names if "/" not in n} == {".python-version", "pyproject.toml", "uv.lock", "vercel.json"}
+    assert {n.partition("/")[0] for n in names if "/" in n} == {"app"}
+    assert not [n for n in names if "test" in n or "__pycache__" in n]
+    for name in names:
+        (copy / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(backend / name, copy / name)
+    only_for_tests = ["pytest", "hypothesis", "yaml", "jsonschema", "uvicorn"]
+    start = f"import sys, app.main; print(app.main.__file__, [m for m in {only_for_tests} if m in sys.modules])"
+    env = {**{k: v for k, v in os.environ.items() if k != "PYTHONPATH"}, **GOOD}
+    out = subprocess.run([sys.executable, "-c", start], cwd=copy, capture_output=True, text=True, env=env, timeout=60)
+    assert out.stdout.strip() == f"{copy / 'app' / 'main.py'} []", out.stderr
 
 
 # --- health, contract and errors --------------------------------------------------------------------------------
