@@ -154,7 +154,7 @@ def test_the_visitor_address_is_only_believed_with_the_secret(api, settings, mon
     for _ in range(2):
         assert api.post("/workspaces", headers=headers).status_code == 201
     blocked = api.post("/workspaces", headers=headers)
-    assert problem(blocked) == "rate-limited"
+    assert (problem(blocked), blocked.json()["detail"]) == ("rate-limited", "Please try again in 60 minutes.")
     assert int(blocked.headers["retry-after"]) == blocked.json()["retry_after"] > 0
     assert api.post("/workspaces", headers={**headers, "X-Client-Ip": "203.0.113.8"}).status_code == 201
 
@@ -192,17 +192,38 @@ def test_garbage_tokens_are_refused_quietly(bad):
     assert signing.read("order", bad) is None
 
 
+@pytest.mark.parametrize("wrong", ["exp=&sig=", "exp=soon&sig=a", "exp=-1&sig=a", "exp=9999999999&sig=é"])
+def test_garbage_picture_links_open_nothing(api, wrong):
+    assert problem(api.get(f"/images/{UUID(int=0)}?{wrong}")) == "not-found"
+
+
 # --- limits in memory --------------------------------------------------------------------------------------------
 
 
 def test_the_window_slides(time):
     for _ in range(3):
         ratelimit.hit("t", "k", 3, 60)
-    with pytest.raises(ProblemError):
+        time.forward(seconds=10)
+    with pytest.raises(ProblemError) as refused:
         ratelimit.hit("t", "k", 3, 60)
     ratelimit.hit("t", "someone-else", 3, 60)
-    time.forward(seconds=61)
+    time.forward(seconds=refused.value.extra["retry_after"])
     ratelimit.hit("t", "k", 3, 60)
+    with pytest.raises(ProblemError):  # only the first of the three is a minute old
+        ratelimit.hit("t", "k", 3, 60)
+
+
+def test_among_very_many_visitors_only_the_old_ones_are_forgotten(time, monkeypatch):
+    monkeypatch.setattr(ratelimit, "_MAX_KEYS", 2)
+    ratelimit.hit("t", "old", 1)
+    time.forward(minutes=30)
+    ratelimit.hit("t", "recent", 1)
+    time.forward(minutes=31)
+    for someone in "abc":
+        ratelimit.hit("t", someone, 1)
+    with pytest.raises(ProblemError):
+        ratelimit.hit("t", "recent", 1)
+    assert ("t", "old") not in ratelimit._hits
 
 
 # --- migrations ------------------------------------------------------------------------------------------

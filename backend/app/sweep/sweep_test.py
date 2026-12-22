@@ -50,6 +50,7 @@ def test_pictures_are_deleted_when_their_time_is_over(sweep, shopper, time):
     first, second = sweep(), sweep()
     assert (first["images_deleted"], first["uploads_deleted"]) == (2, 1)  # photo and result; the garment's upload
     assert (second["images_deleted"], second["uploads_deleted"]) == (0, 0)
+    assert 0 <= second["duration_ms"] < 60_000
     assert testdb.rows("SELECT id FROM image") + testdb.rows("SELECT sha256 FROM clothsy_upload") == []
     assert testdb.one("SELECT status FROM tryon")["status"] == "deleted"
 
@@ -66,6 +67,14 @@ def test_a_store_that_nobody_uses_is_deleted_with_everything_in_it(sweep, api, s
     assert testdb.one("SELECT count(*) AS n FROM orders")["n"] == 6
     assert testdb.rows("SELECT id FROM tryon") == []
     assert testdb.one("SELECT count(*) AS n FROM tryon_metric")["n"] == 1
+
+
+def test_one_sweep_deletes_only_as_many_stores_as_it_has_time_for(sweep, api, time, monkeypatch):
+    monkeypatch.setattr(service, "_ROWS", 2)
+    for _ in range(3):
+        Store(api)
+    time.forward(days=14)
+    assert [sweep()["workspaces_deleted"] for _ in range(3)] == [2, 1, 0]
 
 
 @pytest.mark.parametrize(

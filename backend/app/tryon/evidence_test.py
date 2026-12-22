@@ -59,6 +59,15 @@ def test_recorded_and_live_tryons_count_together_and_none_is_hidden(api, shelf, 
     }
 
 
+def test_a_percentile_needs_five_try_ons(api, shelf):
+    for n, variant in enumerate(("kurta-teal", "kurta-maroon", "tee-rust", "tee-forest", "dress-mustard"), start=1):
+        before = evidence(api)
+        shelf.record(variant, latency_ms=n * 10_000, drift_de00=float(n))
+    assert (before["latency"]["p50_ms"], before["colour"]["median_de00"]) == (None, None)
+    now = evidence(api)
+    assert (now["latency"]["p50_ms"], now["latency"]["p95_ms"], now["colour"]["median_de00"]) == (30_000, 48_000, 3.0)
+
+
 def test_a_time_that_is_known_too_roughly_is_counted_but_not_used(api, shelf):
     shelf.record("kurta-teal", latency_ms=21_000, poll_gap_ms=5_000)
     shelf.record("kurta-maroon", latency_ms=30_000, poll_gap_ms=5_001)
