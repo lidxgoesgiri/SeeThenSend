@@ -24,6 +24,9 @@ test("the pictures of the home page must be recorded try-ons that still say what
   expect(problems(picture("tee-rust.jpg", "PLACEHOLDER"))).toEqual(["tee-rust.jpg is a drawn stand-in."]);
   expect(problems(picture("tee-rust-worn.jpg", ""))).toEqual(["tee-rust-worn.jpg does not say that it was made by AI."]);
   expect(problems(picture("tee-rust.jpg", "", 150_001))).toEqual(["tee-rust.jpg is larger than 150 kB."]);
+  expect(problems(picture("pullover-plum-worn.jpg", "compositeWithTrainedAlgorithmicMedia", 75_000))).toEqual([
+    "pullover-plum-worn.jpg is larger than 75 kB.",
+  ]);
 });
 
 test("the pictures in the repository only wait for the real ones", () => {

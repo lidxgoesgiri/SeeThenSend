@@ -7,7 +7,9 @@ function pictureProblem({ name, data }: HomePicture): string | null {
   if (name.includes("-worn") && !data.includes("rainedAlgorithmicMedia")) {
     return `${name} does not say that it was made by AI.`;
   }
-  return data.length > 150_000 ? `${name} is larger than 150 kB.` : null;
+  // This one opens the page. Up to 75 kB a slow phone has it within 2.5 seconds.
+  const limit = name === "pullover-plum-worn.jpg" ? 75 : 150;
+  return data.length > limit * 1000 ? `${name} is larger than ${limit} kB.` : null;
 }
 
 /** Why this build may not go to production. Empty when it may. */
