@@ -30,7 +30,7 @@ a real Postgres (`TEST_DATABASE_URL`, default `sts_test` above), no network and 
 and each makes its own database next to that one (`sts_test_gw0` and so on).
 
 With `--release` it also fails while a picture of the catalogue is a placeholder, or while there are too few recorded
-try-ons to say how long one takes. At the moment the photo of the example shopper is still a placeholder.
+try-ons to say how long one takes.
 
 ## Deploy it
 
@@ -90,8 +90,8 @@ curl -H "Authorization: Bearer dev-cron-secret" http://127.0.0.1:8000/api/v1/int
 ## The recorded try-ons
 
 The catalogue shows every colour on a model, and two products on an example shopper as well. These pictures are real
-try-ons that are made beforehand, with the same client and the same colour check as those of shoppers. Those on the model
-are made. Those on the example shopper are still to come, and until then the catalogue leaves them out.
+try-ons that are made beforehand, with the same client and the same colour check as those of shoppers. One that is not
+made yet is left out of the catalogue.
 
 ```sh
 uv run --env-file .env python cmd/render_catalog.py                                 # what is missing, costs nothing

@@ -156,12 +156,21 @@
     "rendered_at": "2026-12-22T06:00:28.092544Z"
   },
   "kurta-teal--sample": {
-    "status": "failed",
-    "idempotency_key": "cat-48a45d3bbb59c82d74dc41336b1f0c5e639fc86c-2",
-    "attempt": 2,
-    "input_sha256": "48a45d3bbb59c82d74dc41336b1f0c5e639fc86c2ce92e6aaa3f1b9e48735cd6",
-    "requested_at": "2026-12-22T06:04:20.887637Z",
-    "error_code": "photo-rejected",
+    "status": "ready",
+    "idempotency_key": "cat-7e570b749cfbf1a4d820c15011ec661d88aad0c7-3",
+    "attempt": 3,
+    "input_sha256": "7e570b749cfbf1a4d820c15011ec661d88aad0c778db0837844487e37050afa2",
+    "requested_at": "2026-12-22T07:28:20.341063Z",
+    "clothsy_tryon_id": "c747066d-02f4-40bc-9af8-2d76e615e419",
+    "file": "kurta-teal--sample.jpg",
+    "sha256": "5053b05189da0499f107ccd85296675ed171a35dfc7c890c75b00e35724cb932",
+    "width": 1200,
+    "height": 1600,
+    "verdict": "match",
+    "drift_de00": 3.04,
+    "latency_ms": 21931,
+    "poll_gap_ms": 5295,
+    "rendered_at": "2026-12-22T07:28:42.272444Z",
     "earlier": [
       {
         "status": "failed",
@@ -170,7 +179,66 @@
         "input_sha256": "94f2afa21fdef6498c9740645cd50651da3cc5594b9094b2f1b30d0f3139c408",
         "requested_at": "2026-12-22T06:00:42.697163Z",
         "error_code": "photo-rejected"
+      },
+      {
+        "status": "failed",
+        "idempotency_key": "cat-48a45d3bbb59c82d74dc41336b1f0c5e639fc86c-2",
+        "attempt": 2,
+        "input_sha256": "48a45d3bbb59c82d74dc41336b1f0c5e639fc86c2ce92e6aaa3f1b9e48735cd6",
+        "requested_at": "2026-12-22T06:04:20.887637Z",
+        "error_code": "photo-rejected"
       }
     ]
+  },
+  "kurta-maroon--sample": {
+    "status": "ready",
+    "idempotency_key": "cat-dd59c42fa1442ee36ced4f54395d0393e0a90950-1",
+    "attempt": 1,
+    "input_sha256": "dd59c42fa1442ee36ced4f54395d0393e0a909500430a654babb651692bf1100",
+    "requested_at": "2026-12-22T07:29:42.560836Z",
+    "clothsy_tryon_id": "b300d57e-83d5-4435-bce9-2ef29278728a",
+    "file": "kurta-maroon--sample.jpg",
+    "sha256": "6ce40addbf2c8430bbe3b8e5d94067f66275af3d7a051d39389b444daa97eefc",
+    "width": 1200,
+    "height": 1600,
+    "verdict": "match",
+    "drift_de00": 2.58,
+    "latency_ms": 20080,
+    "poll_gap_ms": 5214,
+    "rendered_at": "2026-12-22T07:30:02.641373Z"
+  },
+  "tee-rust--sample": {
+    "status": "ready",
+    "idempotency_key": "cat-15317f113a143b049435bf52849eaf4a66a5cbe4-1",
+    "attempt": 1,
+    "input_sha256": "15317f113a143b049435bf52849eaf4a66a5cbe47b7e04eea02cfd8492f51e3c",
+    "requested_at": "2026-12-22T07:30:02.954680Z",
+    "clothsy_tryon_id": "9939a22b-9702-4d5b-a281-52f402c9ba58",
+    "file": "tee-rust--sample.jpg",
+    "sha256": "eadf7ef882eaf214ff3e4589619eb032c20b8ab62705320c8675c00a5701b248",
+    "width": 1200,
+    "height": 1600,
+    "verdict": "match",
+    "drift_de00": 1.34,
+    "latency_ms": 19283,
+    "poll_gap_ms": 5209,
+    "rendered_at": "2026-12-22T07:30:22.237825Z"
+  },
+  "tee-forest--sample": {
+    "status": "ready",
+    "idempotency_key": "cat-8c7895d9ffd4569e2fcfbc36b5d9a92f65f13038-1",
+    "attempt": 1,
+    "input_sha256": "8c7895d9ffd4569e2fcfbc36b5d9a92f65f130383bff14baab33a7464e97345f",
+    "requested_at": "2026-12-22T07:30:22.515911Z",
+    "clothsy_tryon_id": "91345154-9b16-4d7b-a9e1-14c66fc9e858",
+    "file": "tee-forest--sample.jpg",
+    "sha256": "5ed91f5e4d970431d63ebaacc4d91c7acaa668cb397e1d2d121ceba19e767517",
+    "width": 1200,
+    "height": 1600,
+    "verdict": "match",
+    "drift_de00": 4.56,
+    "latency_ms": 21763,
+    "poll_gap_ms": 5290,
+    "rendered_at": "2026-12-22T07:30:44.279758Z"
   }
 }
