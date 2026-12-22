@@ -68,6 +68,11 @@
     color: inherit;
     border-radius: 0;
   }
+  input:not([type="checkbox"], [type="radio"]),
+  select,
+  textarea {
+    border: 0;
+  }
   button {
     border: 0;
     padding: 0;

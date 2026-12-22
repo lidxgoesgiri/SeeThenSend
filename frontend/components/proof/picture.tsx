@@ -1,6 +1,10 @@
 import type { Schema } from "@/lib/api/client";
 
-type PictureProps = { image: Schema<"ImageRef">; onError?: () => void };
+type ImageRef = Schema<"ImageRef">;
+type PictureProps = {
+  image: Pick<ImageRef, "url" | "alt"> & Partial<Pick<ImageRef, "width" | "height">>;
+  onError?: () => void;
+};
 
 /** Fills the frame it stands in without ever cutting anything off. */
 export function Picture({ image: { url, alt, width, height }, onError }: PictureProps) {

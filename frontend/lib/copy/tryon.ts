@@ -8,19 +8,24 @@ export const AI_CAPTION = "AI-generated try-on. The real fit may differ.";
 
 const WHO = { on_you: null, on_model: "On a model", on_sample: "On an example shopper" } as const;
 
+const COLOUR_NOTE = {
+  color_shifted: "The colour in this picture is wrong.",
+  color_unchecked: "We couldn't check the colour in this picture.",
+} satisfies Record<NonNullable<Schema<"Picture">["note"]>, string>;
+
+/** Stands next to the model's picture, which takes the place of the one in the wrong colour. */
+export const COLOUR_ALARM = "Your preview came out in the wrong colour, so we're not using it.";
+
 /** The caption every picture of a garment stands on. */
-export function pictureCaption({ kind, image, recorded_at }: Schema<"Picture">, zone: Zone = {}): string {
+export function pictureCaption({ kind, image, note, recorded_at }: Schema<"Picture">, zone: Zone = {}): string {
   if (kind === "garment") return image.ai_generated ? "AI-generated picture of the garment." : "Garment photo.";
+  if (kind === "on_you" && note) return `${AI_CAPTION} ${COLOUR_NOTE[note]}`;
   const who = WHO[kind];
   return who && recorded_at ? `${AI_CAPTION} ${who}, recorded ${recordedOn(recorded_at, zone)}.` : AI_CAPTION;
 }
 
-export const COLOUR_NOTE = {
-  color_shifted: "Your preview came out in the wrong colour, so we're not using it.",
-  color_unchecked: "We couldn't check the colour in this picture.",
-} satisfies Record<NonNullable<Schema<"Picture">["note"]>, string>;
-
-const LIVE_REASON = {
+/** Why nobody can start a preview. */
+export const LIVE_REASON = {
   off: "Live previews are switched off right now.",
   order_cap: "You've used the live previews for this order.",
   workspace_cap: "This demo store has used its live previews for today.",
@@ -29,8 +34,9 @@ const LIVE_REASON = {
   engine_down: "The try-on service isn't answering.",
 } satisfies Record<LiveReason, string>;
 
-export const liveReasonText = (reason: LiveReason) =>
-  `${LIVE_REASON[reason]} You can still see it on a model and answer.`;
+export const STILL_WORKS = "You can still see it on a model and answer.";
+
+export const liveReasonText = (reason: LiveReason) => `${LIVE_REASON[reason]} ${STILL_WORKS}`;
 
 const FAILURE_TITLE = {
   retry: "The preview didn't finish.",

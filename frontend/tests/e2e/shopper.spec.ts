@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { APP } from "../../playwright.config";
-import { barriers, expect, openStore, recordMoves, sidewaysOverflow, test, answerWithSampleData } from "./app";
+import { answerWithSampleData, barriers, expect, openShopper, openStore, recordMoves, sidewaysOverflow, test } from "./app";
 
 const PHONE = { width: 390, height: 844 };
 const send = (page: Page, colour: string) => page.getByRole("button", { name: `Send it in ${colour}` });
@@ -10,17 +10,8 @@ const hasFocus = (page: Page) => page.evaluate(() => document.activeElement !== 
 test.use({ viewport: PHONE });
 
 test.describe("one order, from its link to the answer", () => {
-  /** Order 1006: a cobalt dress for Ritu, who has not answered yet. */
-  const open = async (page: Page, request: Parameters<typeof openStore>[0]) => {
-    const store = await openStore(request);
-    const order = store.order(1006);
-    await page.goto(order.shopper_url);
-    await expect(title(page)).toHaveText("Ritu, shall we send it?");
-    return { store, order };
-  };
-
   test("the shopper sends it in another colour, for the same price", async ({ page, request }) => {
-    const { store, order } = await open(page, request);
+    const { store, order } = await openShopper(page, request);
     await expect(page.getByText("₹1,799 at the door")).toBeVisible();
 
     await page.getByRole("radio", { name: "Mustard" }).check();
@@ -44,7 +35,7 @@ test.describe("one order, from its link to the answer", () => {
   });
 
   test("cancelling asks first, and closing the question gives the focus back", async ({ page, request }) => {
-    await open(page, request);
+    await openShopper(page, request);
     const cancel = page.getByRole("button", { name: "Cancel my order" });
     const question = page.getByRole("alertdialog", { name: "Cancel your order?" });
 
@@ -67,7 +58,7 @@ test.describe("one order, from its link to the answer", () => {
   });
 
   test("a wrong address is a note for the store, not an answer", async ({ page, request }) => {
-    await open(page, request);
+    await openShopper(page, request);
     await page.getByRole("button", { name: "My address is wrong" }).click();
     await expect(page.getByText("Wrong address reported")).toBeFocused();
     await expect(page.getByText("We told the store your address is wrong. You can still answer.")).toBeVisible();
@@ -76,7 +67,7 @@ test.describe("one order, from its link to the answer", () => {
   });
 
   test("when the store was faster, the shopper sees what it decided", async ({ page, request }) => {
-    const { store, order } = await open(page, request);
+    const { store, order } = await openShopper(page, request);
     await store.post(`/store/orders/${order.id}/decision`, { action: "release" });
     await send(page, "Cobalt").click();
     await expect(title(page)).toHaveText("The store sent this order.");
@@ -86,7 +77,7 @@ test.describe("one order, from its link to the answer", () => {
   });
 
   test("everything works from the keyboard and the focus is never lost", async ({ page, request }) => {
-    await open(page, request);
+    await openShopper(page, request);
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: "Skip to the content" })).toBeFocused();
     const address = page.url();
@@ -111,7 +102,7 @@ test.describe("one order, from its link to the answer", () => {
     const said: string[] = [];
     page.on("request", (asked) => said.push(asked.url()));
     page.on("console", (message) => said.push(message.text()));
-    const { order } = await open(page, request);
+    const { order } = await openShopper(page, request);
     await send(page, "Cobalt").click();
     await expect(title(page)).toHaveText("Thanks, Ritu.");
     said.push(await page.title());
@@ -301,9 +292,7 @@ test.describe("what moves", () => {
   });
 
   test("four quick changes of colour end on the last one, with one picture", async ({ page, request }) => {
-    const store = await openStore(request);
-    await page.goto(store.order(1006).shopper_url);
-    await expect(send(page, "Cobalt")).toBeVisible();
+    await openShopper(page, request);
     for (const colour of ["Mustard", "Cobalt", "Mustard", "Cobalt", "Mustard"]) {
       await page.getByRole("radio", { name: colour }).check();
     }

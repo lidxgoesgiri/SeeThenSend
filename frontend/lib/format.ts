@@ -32,7 +32,7 @@ export function moment(iso: string, now: Date, zone: Zone = {}): string {
   return `${day}, ${written(date, zone, { hour: "2-digit", minute: "2-digit" })}`;
 }
 
-const count = (amount: number, unit: string) => `${amount} ${unit}${amount === 1 ? "" : "s"}`;
+export const count = (amount: number, unit: string) => `${amount} ${unit}${amount === 1 ? "" : "s"}`;
 
 function timeLeft(ms: number): string {
   if (ms <= 0) return "time is up";
@@ -55,6 +55,6 @@ export function duration(seconds: number): string {
   return count(Math.ceil(seconds / 3600), "hour");
 }
 
-/** "21 December 2026" */
+/** "21 Dec 2026" */
 export const recordedOn = (iso: string, zone: Zone = {}) =>
-  written(new Date(iso), zone, { day: "numeric", month: "long", year: "numeric" });
+  written(new Date(iso), zone, { day: "numeric", month: "short", year: "numeric" });

@@ -31,6 +31,15 @@ export async function openStore(request: APIRequestContext) {
   };
 }
 
+/** The page of a shopper who has not answered yet: order 1006, a cobalt dress for Ritu, unless told otherwise. */
+export async function openShopper(page: Page, request: APIRequestContext, number = 1006) {
+  const store = await openStore(request);
+  const order = store.order(number);
+  await page.goto(order.shopper_url);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/, shall we send it\?$/);
+  return { store, order };
+}
+
 /** Answers this page with the sample data instead of the backend, for the states that are rare there. */
 export async function answerWithSampleData(page: Page) {
   await page.route("**/api/v1/**", async (route) => {

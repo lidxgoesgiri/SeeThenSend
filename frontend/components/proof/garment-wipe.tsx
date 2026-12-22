@@ -10,7 +10,7 @@ type ImageRef = Schema<"ImageRef">;
 type Layer = {
   id: number;
   image: ImageRef;
-  /** `broken`: its address no longer works. `renewed`: it already got a new one, and gets no other. */
+  /** `broken`: it could not be loaded. `renewed`: it was tried again, and will not be tried a third time. */
   address: "fine" | "broken" | "renewed";
 };
 
@@ -19,8 +19,8 @@ const sweep = (ahead: number) => [{ clipPath: slanted(116 - ahead) }, { clipPath
 
 type GarmentWipeProps = {
   image: ImageRef;
-  /** The address of the picture ran out. Whoever draws this then passes the same picture with a new one. */
-  onStale: () => void;
+  /** The address of the picture may have run out. Afterwards `image` is the same picture with an address that works. */
+  onStale: () => Promise<unknown>;
 };
 
 /** Another picture of the garment sweeps over the one that is there. Quick changes simply lie on top of each other. */
@@ -30,30 +30,37 @@ export function GarmentWipe({ image, onStale }: GarmentWipeProps) {
 
   if (top && !isSamePicture(top.image, image)) {
     setLayers([...layers, { id: top.id + 1, image, address: "fine" }]);
-  } else if (top?.address === "broken" && top.image.url !== image.url) {
+  } else if (top?.address === "broken") {
     setLayers([...layers.slice(0, -1), { ...top, image, address: "renewed" }]);
   }
 
-  function markBroken({ id, address }: Layer) {
+  async function renew({ id, address }: Layer) {
     if (address !== "fine") return;
+    await onStale();
     setLayers((all) => all.map((layer) => (layer.id === id ? { ...layer, address: "broken" } : layer)));
-    onStale();
   }
 
   return layers.map((layer, index) => (
     <Sheet
       key={layer.id}
       image={layer.image}
+      isSecondTry={layer.address === "renewed"}
       isOnTop={index > 0}
       onCovered={() => setLayers((all) => all.filter(({ id }) => id >= layer.id))}
-      onError={() => markBroken(layer)}
+      onError={() => void renew(layer)}
     />
   ));
 }
 
-type SheetProps = { image: ImageRef; isOnTop: boolean; onCovered: () => void; onError: () => void };
+type SheetProps = {
+  image: ImageRef;
+  isSecondTry: boolean;
+  isOnTop: boolean;
+  onCovered: () => void;
+  onError: () => void;
+};
 
-function Sheet({ image, isOnTop, onCovered, onError }: SheetProps) {
+function Sheet({ image, isSecondTry, isOnTop, onCovered, onError }: SheetProps) {
   const sheet = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLSpanElement>(null);
   const covered = useEffectEvent(onCovered);
@@ -69,7 +76,8 @@ function Sheet({ image, isOnTop, onCovered, onError }: SheetProps) {
     <>
       {isOnTop && <span ref={line} data-slot="wipe-line" className="absolute inset-0 bg-paper" />}
       <div ref={sheet} data-slot="wipe" className="absolute inset-0 bg-photo">
-        <Picture image={image} onError={onError} />
+        {/* A new element loads again, even from the same address. */}
+        <Picture key={String(isSecondTry)} image={image} onError={onError} />
       </div>
     </>
   );

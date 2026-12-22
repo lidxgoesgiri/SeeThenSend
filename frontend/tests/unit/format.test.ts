@@ -51,5 +51,5 @@ describe("duration", () => {
 });
 
 test("a recording is dated by day", () => {
-  expect(recordedOn("2026-12-21T20:00:00Z", india)).toBe("22 December 2026");
+  expect(recordedOn("2026-12-21T20:00:00Z", india)).toBe("22 Dec 2026");
 });
