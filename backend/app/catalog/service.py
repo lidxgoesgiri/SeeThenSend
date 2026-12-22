@@ -148,6 +148,16 @@ def placeholders() -> list[str]:
     return sorted(f.name for f in load().files.values() if PLACEHOLDER in f.data)
 
 
+def record(name: str, render: Render, picture: bytes = b"") -> None:
+    """Write one entry of renders.json, after its picture. The file is replaced as a whole and never half written."""
+    if picture and render.file:
+        (FOLDER / "images" / render.file).write_bytes(picture)
+    new = FOLDER / "renders.json.new"
+    new.write_bytes(_RENDERS.dump_json({**load().renders, name: render}, indent=2, exclude_defaults=True) + b"\n")
+    new.replace(FOLDER / "renders.json")
+    load.cache_clear()
+
+
 def _read(name: str) -> File:
     data = (FOLDER / "images" / name).read_bytes()
     with Image.open(io.BytesIO(data)) as im:

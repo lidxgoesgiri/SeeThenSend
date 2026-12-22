@@ -24,7 +24,7 @@ from app.tryon.quality import Quality, measure
 Row = orders.Row
 Engine = clothsy.Client | clothsy.Mock
 
-_REFUSALS = {  # every other refusal is a mistake of ours: engine-error
+REFUSALS = {  # every other refusal is a mistake of ours: engine-error
     "PERSON_PHOTO_REJECTED": "photo-rejected",
     "IMAGE_REJECTED": "photo-rejected",
     "GARMENT_REJECTED": "garment-unsupported",
@@ -200,7 +200,7 @@ def _collect(engine: Engine, row: Row) -> None:
             return
         with db.tx() as c:  # on its own, so that a failing download never has to ask again
             _write(c, row, lease_until=row["lease_until"], result_url=found.result_url)
-    result = _fetch(engine, row["result_url"])
+    result = fetch(engine, row["result_url"])
     quality = _measured(row, _photo(row)["bytes"], result.data)
     _finish(row, result, quality, asked_before, seen)
 
@@ -219,7 +219,8 @@ def _wait(row: Row, asked: datetime) -> None:
         _write(c, row, last_polled_at=asked, next_poll_at=_in(pause))
 
 
-def _fetch(engine: Engine, url: str) -> _Picture:
+def fetch(engine: Engine, url: str) -> _Picture:
+    """The finished picture, in a form that can be stored and served."""
     data = engine.download(url)
     try:
         return _servable(data)
@@ -350,7 +351,7 @@ def _refused(row: Row, refusal: clothsy.Refused) -> None:
     elif refusal.code == "INVALID_IMAGE_ID" and row["attempt"] == 1:
         _send_again(row)
     else:
-        _fail(row, _REFUSALS.get(refusal.code, "engine-error"), refusal)
+        _fail(row, REFUSALS.get(refusal.code, "engine-error"), refusal)
 
 
 def _send_again(row: Row) -> None:
