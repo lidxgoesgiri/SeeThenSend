@@ -43,8 +43,9 @@ and each makes its own database next to that one (`sts_test_gw0` and so on).
    colour she will not get.
 4. **The result is stored byte for byte**, with the metadata that marks it as made by AI. Above 4 MB it becomes a smaller
    JPEG with the same mark.
-5. **Everything is deleted** 24 hours after she answers, 7 days after the upload at the latest, or at once when she asks.
-   Private pictures open only through a signed link that works for 10 minutes.
+5. **Everything is deleted** 24 hours after she answers (or after the upload, if that comes later), 7 days after the
+   upload at the latest, or at once when she asks. Private pictures open only through a signed link that works for 10
+   minutes.
 
 ## What happens although nobody asks
 

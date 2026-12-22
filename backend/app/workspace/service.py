@@ -41,11 +41,13 @@ def create() -> tuple[UUID, datetime, list[orders.Row]]:
     now = clock.now()
     with db.tx() as c:
         ratelimit.everyone(c, "workspace", config.MAX_WORKSPACES_PER_HOUR)
-        # A full server drops the store that was not used for the longest time instead of turning a visitor away.
+        # A full server turns nobody away. It drops a store that no one came back to, or else the one that was not used
+        # for the longest time.
         c.execute(
-            "DELETE FROM workspace WHERE id IN (SELECT id FROM workspace ORDER BY expires_at"
-            " LIMIT GREATEST(0, (SELECT count(*) FROM workspace) - %s))",
-            (config.MAX_WORKSPACES - 1,),
+            "DELETE FROM workspace WHERE id IN (SELECT id FROM workspace"
+            " ORDER BY expires_at > created_at + %(ttl)s, expires_at"
+            " LIMIT GREATEST(0, (SELECT count(*) FROM workspace) - %(others)s))",
+            {"ttl": _TTL, "others": config.MAX_WORKSPACES - 1},
         )
         made = c.execute(
             "INSERT INTO workspace (created_at, expires_at) VALUES (%s, %s) RETURNING *", (now, now + _TTL)

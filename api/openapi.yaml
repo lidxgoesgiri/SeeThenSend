@@ -19,7 +19,9 @@ info:
     - Errors are RFC 9457 problem+json. `detail` is safe to show to people.
     - Every JSON response carries `Cache-Control: private, no-store`.
     - When the server has a proxy secret, only the frontend may call it (403 `direct-access`), except health,
-      images and the scheduled sweep.
+      images and the scheduled sweep. The frontend sends the secret as `X-Proxy-Secret` and the visitor's address as
+      `X-Client-Ip`. It takes that address from its own host and never passes on such a header from the visitor,
+      because the limits per visitor rely on it.
 servers:
   - url: /
     description: "Same origin as the frontend, which forwards /api/v1/* (local backend: http://localhost:8000)"
@@ -1450,7 +1452,7 @@ components:
         ends_at:
           type: string
           format: date-time
-          description: Fixed in advance. Sessions that begin later can be played through but are not counted.
+          description: Fixed in advance. Orders answered later can be played through but are not counted.
         people_started: { type: integer, minimum: 0 }
         people_completed: { type: integer, minimum: 0 }
         arms:

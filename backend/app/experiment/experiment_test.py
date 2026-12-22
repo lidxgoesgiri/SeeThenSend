@@ -256,8 +256,8 @@ def test_after_the_end_the_study_can_be_tried_but_not_changed(study, time):
     before = results(study)
     Person(study).finish(worn=1, listing=7, text=7)
     assert (before["people_started"], results(study)) == (11, before)
-    late.finish(worn=6, listing=4, text=3)
-    assert results(study)["people_completed"] == 11  # it began in time
+    late.finish(worn=1, listing=7, text=7)  # it began in time, but these answers did not come in time
+    assert results(study) == before
 
 
 def test_a_changed_consent_text_starts_the_count_again(study, monkeypatch):

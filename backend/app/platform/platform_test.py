@@ -54,6 +54,7 @@ def test_a_complete_hosted_configuration_starts():
         ({"LIVE_ACCESS_CODE": "short-code"}, "LIVE_ACCESS_CODE"),
         ({"LIVE_DAILY_CAP": "many"}, "LIVE_DAILY_CAP"),
         ({"PROXY_SECRET": "short-proxy"}, "PROXY_SECRET"),
+        ({"PROXY_SECRET": None}, "PROXY_SECRET"),
     ],
 )
 def test_a_hosted_app_refuses_to_start_and_names_the_variable_not_its_value(monkeypatch, change, names):
@@ -71,7 +72,7 @@ def test_a_hosted_app_refuses_to_start_and_names_the_variable_not_its_value(monk
 
 
 def test_turning_the_engine_off_needs_no_key_or_code():
-    env = {k: v for k, v in GOOD.items() if k not in ("CLOTHSY_API_KEY", "LIVE_ACCESS_CODE", "PROXY_SECRET")}
+    env = {k: v for k, v in GOOD.items() if k not in ("CLOTHSY_API_KEY", "LIVE_ACCESS_CODE")}
     assert config.problems(config.load({**env, "CLOTHSY_MODE": "off"})) == []
 
 
@@ -124,8 +125,8 @@ def test_unknown_paths_answer_a_problem(api):
 
 
 def test_documentation_pages_are_off_when_hosted(database, monkeypatch):
-    monkeypatch.setattr(config, "_active", config.load({**GOOD, "PROXY_SECRET": "", "DATABASE_URL": testdb.URL}))
-    hosted = Api(bootstrap.create_app())
+    monkeypatch.setattr(config, "_active", config.load({**GOOD, "DATABASE_URL": testdb.URL}))
+    hosted = Api(bootstrap.create_app(), headers={"X-Proxy-Secret": GOOD["PROXY_SECRET"]})
     assert [hosted.get(f"http://testserver/{p}").status_code for p in ("docs", "redoc", "openapi.json")] == [404] * 3
 
 

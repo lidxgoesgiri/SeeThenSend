@@ -129,27 +129,22 @@ def _start(engine: Engine, row: Row) -> None:
 
 def _send_pictures(engine: Engine, row: Row, item: catalog.Item) -> None:
     photo, garment = _photo(row), item.garment_file
-    person_id = _uploaded(engine, photo["sha256"], photo["bytes"], photo["mime"])
+    person_id = _uploaded(engine, photo["sha256"], photo["bytes"], photo["mime"], of_shopper=row)
     try:
         garment_id = _uploaded(engine, garment.sha256, garment.data, garment.mime)
     except clothsy.Refused as err:
         if err.code == "IMAGE_REJECTED":
             raise clothsy.Refused(err.status, "GARMENT_REJECTED") from err
         raise
-    try:
-        with db.tx() as c:
-            _write(
-                c,
-                row,
-                lease_until=row["lease_until"],
-                started_at=clock.now(),
-                person_upload_id=person_id,
-                garment_upload_id=garment_id,
-            )
-    except _Overtaken:
-        with db.tx() as c:  # the photo may have been deleted while it was on its way
-            c.execute("DELETE FROM clothsy_upload WHERE sha256 = %s", (photo["sha256"],))
-        raise
+    with db.tx() as c:
+        _write(
+            c,
+            row,
+            lease_until=row["lease_until"],
+            started_at=clock.now(),
+            person_upload_id=person_id,
+            garment_upload_id=garment_id,
+        )
 
 
 def _photo(row: Row) -> Row:
@@ -163,7 +158,7 @@ def _photo(row: Row) -> Row:
     return photo
 
 
-def _uploaded(engine: Engine, sha256: str, data: bytes, mime: str) -> str:
+def _uploaded(engine: Engine, sha256: str, data: bytes, mime: str, of_shopper: Row | None = None) -> str:
     """The id Clothsy knows this picture by. An earlier upload is used again while it lives long enough."""
     enough = clock.now() + timedelta(hours=config.UPLOAD_MIN_LEFT_HOURS)
     with db.tx() as c:
@@ -174,6 +169,8 @@ def _uploaded(engine: Engine, sha256: str, data: bytes, mime: str) -> str:
         return known["id"]
     made = engine.upload(data, mime)
     with db.tx() as c:
+        if of_shopper:  # she may have deleted the photo while it was on its way, and then its id must not stay
+            _photo_until(c, of_shopper)
         c.execute(
             "INSERT INTO clothsy_upload (sha256, clothsy_image_id, expires_at) VALUES (%s, %s, %s) ON CONFLICT (sha256)"
             " DO UPDATE SET clothsy_image_id = EXCLUDED.clothsy_image_id, expires_at = EXCLUDED.expires_at",
@@ -223,12 +220,10 @@ def _wait(row: Row, asked: datetime) -> None:
 
 
 def _fetch(engine: Engine, url: str) -> _Picture:
-    """The finished picture. It is paid for, so any trouble with it is worth another try."""
+    data = engine.download(url)
     try:
-        return _servable(engine.download(url))
-    except clothsy.Temporary:
-        raise
-    except Exception as err:  # a refused address, or a broken file, for which Pillow raises almost anything
+        return _servable(data)
+    except Exception as err:  # for a broken file Pillow raises almost anything
         raise clothsy.Temporary(f"unusable result, {type(err).__name__}") from err
 
 
@@ -269,12 +264,7 @@ def _finish(row: Row, result: _Picture, quality: Quality, asked_before: datetime
         "drift_de00": quality.drift_de00,
     }
     with db.tx() as c:
-        _lock_order(c, row)
-        photo = c.execute(
-            "SELECT expires_at FROM image WHERE id = %s AND expires_at > %s", (row["person_image_id"], now)
-        ).fetchone()
-        if photo is None:
-            raise _Overtaken
+        expires_at = _photo_until(c, row)
         _write(
             c,
             row,
@@ -295,14 +285,14 @@ def _finish(row: Row, result: _Picture, quality: Quality, asked_before: datetime
             "height": result.height,
             "bytes": result.data,
             "created_at": now,
-            "expires_at": photo["expires_at"],
+            "expires_at": expires_at,
         }
         db.insert(c, "image", [render])
         _record(c, row, "ready", now, **numbers)
     middleware.event("tryon.ready", tryon_id=row["id"], **numbers)
 
 
-def _fail(row: Row, code: str, refusal: clothsy.Refused | None = None) -> None:
+def _fail(row: Row, code: str, trouble: Exception | None = None) -> None:
     now = clock.now()
     with db.tx() as c:
         _lock_order(c, row)
@@ -312,13 +302,23 @@ def _fail(row: Row, code: str, refusal: clothsy.Refused | None = None) -> None:
             c.execute("UPDATE engine_state SET credits = 0")
         elif code == "engine-failed" and row["source"] == "live":  # Clothsy gives this credit back
             c.execute("UPDATE engine_state SET credits = credits + 1")
-    level = logging.ERROR if code == "engine-error" else logging.INFO
-    middleware.event("tryon.failed", level, tryon_id=row["id"], code=code, clothsy=str(refusal) if refusal else None)
+    level = logging.ERROR if code in ("engine-error", "result-lost") else logging.INFO
+    middleware.event("tryon.failed", level, tryon_id=row["id"], code=code, clothsy=str(trouble) if trouble else None)
 
 
 def _lock_order(c: Connection, row: Row) -> None:
     """The order comes first in every transaction that also touches its try-ons, so no two can block each other."""
     c.execute("SELECT 1 FROM orders WHERE id = %s FOR KEY SHARE", (row["order_id"],))
+
+
+def _photo_until(c: Connection, row: Row) -> datetime:
+    """How long the shopper's photo lives. Nobody can delete it before this transaction ends."""
+    _lock_order(c, row)
+    query = "SELECT expires_at FROM image WHERE id = %s AND expires_at > %s"
+    photo = c.execute(query, (row["person_image_id"], clock.now())).fetchone()
+    if photo is None:
+        raise _Overtaken
+    return photo["expires_at"]
 
 
 def _record(c: Connection, row: Row, outcome: str, now: datetime, **numbers: Any) -> None:
@@ -329,14 +329,15 @@ def _record(c: Connection, row: Row, outcome: str, now: datetime, **numbers: Any
 
 
 def _later(row: Row, trouble: clothsy.Temporary) -> None:
-    """The same step again after a pause, or the end when that has gone on for an hour."""
+    """The same step again after a pause, or the end when that has gone on for too long."""
     if row["status"] == "queued":
-        since, code, pause = "started_at", "start-timeout", config.RETRY_S
+        since, limit, code, pause = "started_at", config.START_GIVE_UP_S, "start-timeout", config.RETRY_S
     else:
         slow = row["result_url"] or _age(row, "accepted_at") > config.SLOW_AFTER_S
-        since, code, pause = "accepted_at", "result-lost", config.SLOW_POLL_S if slow else config.RETRY_S
-    if row[since] and _age(row, since) > config.RESULT_GIVE_UP_S:
-        _fail(row, code)
+        since, limit, code = "accepted_at", config.RESULT_GIVE_UP_S, "result-lost"
+        pause = config.SLOW_POLL_S if slow else config.RETRY_S
+    if row[since] and _age(row, since) > limit:
+        _fail(row, code, trouble)
         return
     with db.tx() as c:
         _write(c, row, next_poll_at=_in(trouble.retry_after or pause))
@@ -344,10 +345,12 @@ def _later(row: Row, trouble: clothsy.Temporary) -> None:
 
 
 def _refused(row: Row, refusal: clothsy.Refused) -> None:
-    if refusal.code == "INVALID_IMAGE_ID" and row["status"] == "queued" and row["attempt"] == 1:
+    if row["status"] == "rendering":  # it is paid for, so even a refusal is worth another try
+        _later(row, clothsy.Temporary(str(refusal)))
+    elif refusal.code == "INVALID_IMAGE_ID" and row["attempt"] == 1:
         _send_again(row)
-        return
-    _fail(row, _REFUSALS.get(refusal.code, "engine-error"), refusal)
+    else:
+        _fail(row, _REFUSALS.get(refusal.code, "engine-error"), refusal)
 
 
 def _send_again(row: Row) -> None:

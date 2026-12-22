@@ -123,7 +123,8 @@ def _require_success(r: httpx2.Response) -> None:
         code = str(r.json()["code"])[:40]
     except (ValueError, KeyError, TypeError):
         code = ""
-    if r.status_code in (408, 429) or r.status_code >= 500:
+    # 409 is not documented. Elsewhere it means that the first request with this key is still being worked on.
+    if r.status_code in (408, 409, 429) or r.status_code >= 500:
         pause = r.headers.get("retry-after", "")
         raise Temporary(
             f"{r.status_code} {code}".strip(), min(int(pause), _LONGEST_PAUSE_S) if pause.isdecimal() else None

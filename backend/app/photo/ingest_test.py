@@ -1,5 +1,8 @@
 import hashlib
 import io
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
+from threading import Barrier, BrokenBarrierError
 
 import pytest
 from PIL import Image
@@ -63,6 +66,31 @@ def test_transparent_parts_become_white(kind):
     stored = opened(ingest(out.getvalue()).data)
     assert min(stored.getpixel((20, 20))) > 245
     assert max(abs(a - b) for a, b in zip(stored.getpixel((300, 400)), (20, 90, 100), strict=True)) < 8
+
+
+def test_a_picture_with_a_palette_is_made_small_without_steps():
+    stripes = Image.new("L", (3200, 3200))
+    stripes.paste(255, (0, 0, 3200, 1600))
+    turned = stripes.rotate(45).convert("P")
+    im = opened(ingest(images.png(turned)).data).convert("L")
+    around_the_edge = im.crop((700, 700, 900, 900)).histogram()
+    assert sum(around_the_edge[60:200]) > 100
+
+
+def test_photos_are_opened_one_after_another(monkeypatch):
+    really_open, together, met = Image.open, Barrier(2), []
+
+    def watched(*args, **kw):
+        with suppress(BrokenBarrierError):
+            together.wait(timeout=0.3)
+            met.append(True)
+        return really_open(*args, **kw)
+
+    picture = images.jpeg(images.person())
+    monkeypatch.setattr(Image, "open", watched)
+    with ThreadPoolExecutor(2) as pool:
+        assert len(list(pool.map(ingest, [picture, picture]))) == 2
+    assert met == []
 
 
 def test_a_phone_photo_with_a_second_picture_inside_is_accepted():

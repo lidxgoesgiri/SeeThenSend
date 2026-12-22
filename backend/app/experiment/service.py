@@ -19,7 +19,7 @@ from app.platform.apperr import ProblemError, not_found
 
 _ARMS: tuple[Arm, ...] = ("text", "listing", "worn")
 
-# Sessions that begin after the end can be played through, but they do not change what was found.
+# What comes in after the end can be played through, but it does not change what was found.
 _PEOPLE = """
   SELECT count(*) AS n FROM experiment_session WHERE consent_version = %(version)s AND created_at < %(end)s
 """
@@ -29,15 +29,15 @@ _COUNTS = """
          count(*) FILTER (WHERE decision = 'swap')   AS swap,
          count(*) FILTER (WHERE decision = 'cancel') AS cancel,
          round(avg(sureness), 2)                     AS mean_sureness
-    FROM experiment_answer JOIN experiment_session s ON s.id = session_id
-   WHERE consent_version = %(version)s AND s.created_at < %(end)s
+    FROM experiment_answer a JOIN experiment_session s ON s.id = a.session_id
+   WHERE consent_version = %(version)s AND a.created_at < %(end)s
    GROUP BY arm
 """
 _DIFFERENCES = """
   SELECT avg(sureness) FILTER (WHERE arm = 'worn') - avg(sureness) FILTER (WHERE arm = 'listing') AS listing,
          avg(sureness) FILTER (WHERE arm = 'worn') - avg(sureness) FILTER (WHERE arm = 'text')    AS text
-    FROM experiment_answer JOIN experiment_session s ON s.id = session_id
-   WHERE consent_version = %(version)s AND s.created_at < %(end)s
+    FROM experiment_answer a JOIN experiment_session s ON s.id = a.session_id
+   WHERE consent_version = %(version)s AND a.created_at < %(end)s
    GROUP BY s.id HAVING count(*) = %(orders)s
    ORDER BY s.id
 """
