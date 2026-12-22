@@ -1,0 +1,26 @@
+/* The squares fill one after the other, column by column. Adapted from the 8B templates; see THIRD_PARTY_NOTICES.md. */
+@layer template.scenes {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) and (animation-range: entry) {
+      :root[data-motion="on"] {
+        .hundred {
+          view-timeline: --hundred block;
+        }
+        .hundred .square {
+          transform-box: fill-box;
+          transform-origin: 50% 50%;
+          animation: square-fills var(--out) both;
+          animation-timeline: --hundred;
+          animation-range: cover calc(18% + var(--when) * 30%) cover calc(26% + var(--when) * 30%);
+        }
+      }
+    }
+  }
+}
+
+@keyframes square-fills {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}

@@ -14,7 +14,7 @@ test.describe("on a device without a wish", () => {
     expect(await moves(page)).toBeGreaterThan(0);
 
     await page.goto("/");
-    const motion = page.getByRole("switch", { name: "Motion" });
+    const motion = page.getByRole("banner").getByRole("switch", { name: "Motion" });
     await expect(motion).toBeChecked();
     for (let i = 0; i < 20 && !(await motion.evaluate((it) => it === document.activeElement)); i++) {
       await page.keyboard.press("Tab");
@@ -31,6 +31,6 @@ test.describe("on a device without a wish", () => {
 test("a device that asks for less motion always wins, so there is nothing to switch", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
-  await expect(page.getByRole("switch", { name: "Motion" })).toBeHidden();
+  await expect(page.getByRole("switch", { name: "Motion" })).toHaveCount(0);
   expect(await moves(page)).toBe(0);
 });

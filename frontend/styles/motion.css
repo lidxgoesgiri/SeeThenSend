@@ -31,6 +31,62 @@
       transform: translateX(3px);
     }
   }
+
+  /* A line is drawn under the words of a link while the pointer is on it. */
+  .draws-line {
+    position: relative;
+  }
+  .draws-line::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -2px;
+    height: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    transition: transform 450ms var(--out);
+  }
+  @media (hover: hover) {
+    a:hover > .draws-line::after {
+      transform: scaleX(1);
+    }
+  }
+
+  /* What comes in when it is scrolled into view. The marks are set by lib/motion/use-enter.ts. */
+  @media screen and (prefers-reduced-motion: no-preference) {
+    :root[data-motion="on"] [data-enter="waiting"] {
+      opacity: 0;
+    }
+    :root[data-motion="on"] [data-enter="in"] {
+      transform-origin: 50% 0;
+      animation: unfold 1100ms var(--unfold) var(--after, 0ms) backwards;
+    }
+    :root[data-motion="on"] .crease[data-enter="in"] {
+      transform-origin: 0 50%;
+      animation: crease 1200ms var(--unfold) backwards;
+    }
+    /* Whoever uses the keys sees what they are on. */
+    :root[data-motion="on"] [data-enter]:has(:focus-visible) {
+      opacity: 1;
+      animation: none;
+    }
+  }
+}
+
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: perspective(1000px) rotateX(-62deg);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1000px) rotateX(0);
+  }
+}
+@keyframes crease {
+  from {
+    transform: scaleX(0);
+  }
 }
 
 @layer template.scenes {

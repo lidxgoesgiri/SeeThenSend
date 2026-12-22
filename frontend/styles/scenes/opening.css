@@ -1,0 +1,135 @@
+/* The first sheet leans back, a black stage stands up from under it, and four panels unfold on it. Adapted from the 8B
+   templates; see THIRD_PARTY_NOTICES.md. */
+@property --a {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
+@layer template.sections {
+  .opening .first {
+    perspective: 1400px;
+    perspective-origin: 50% 100%;
+  }
+  .opening .second {
+    position: relative;
+    perspective: 1000px;
+    perspective-origin: 50% 0;
+  }
+  .opening .stage {
+    min-height: 100svh;
+  }
+  /* A dark cover over a picture that is turned away. */
+  .shade {
+    position: absolute;
+    inset: 0;
+    background: var(--ink);
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@layer template.scenes {
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-motion="on"] {
+      .opening .lead > h1 {
+        animation: rise 900ms var(--out) backwards;
+      }
+      .opening .lead > :not(h1),
+      .opening .order-row {
+        animation: rise 800ms var(--out) 80ms backwards;
+      }
+      .opening .proof-sheet {
+        animation: lift 1000ms var(--out) backwards;
+      }
+    }
+
+    @supports (animation-timeline: view()) and (animation-range: entry) {
+      :root[data-motion="on"] {
+        .opening {
+          timeline-scope: --open;
+        }
+        .opening .second {
+          view-timeline: --open block;
+          height: 170vh;
+        }
+        .opening :is(.stage, .sheet, .phone, .piece) {
+          /* Not as a shorthand: without a name the build turns that into "none". */
+          animation-timing-function: linear;
+          animation-fill-mode: both;
+          animation-timeline: --open;
+        }
+        .opening .stage {
+          transform-origin: 50% 0;
+          animation-name: stage-stands-up;
+          animation-range: entry 0% entry 100%;
+        }
+        .opening .sheet {
+          transform-origin: 50% 100%;
+          animation-name: sheet-leans-back;
+          animation-range: entry 0% entry 90%;
+        }
+        .opening .phone {
+          transform-origin: 100% 50%;
+          animation-name: phone-folds-away;
+          animation-range: entry 0% entry 42%;
+        }
+        .opening .piece {
+          --odd: mod(var(--i), 2);
+          --edge: calc(var(--i) + var(--odd));
+          transform-origin: calc(100% * var(--odd)) 50%;
+          translate: calc(round(100%, 1px) * (1 - cos(var(--a))) * (var(--n) - var(--edge))) 0;
+          rotate: y calc(var(--a) * (1 - 2 * var(--odd)));
+          animation-name: piece-unfolds;
+          animation-timing-function: var(--fold);
+          animation-range: contain 0% contain 100%;
+        }
+        .opening .piece .shade {
+          opacity: calc(sin(var(--a)) * (0.16 + 0.44 * var(--odd)));
+        }
+        /* Whoever uses the keys sees what they are on. */
+        .opening:has(.sheet :focus-visible) :is(.sheet, .phone, .stage) {
+          animation: none;
+        }
+        @media (max-width: 767px) {
+          .opening .piece {
+            transform-origin: 50% calc(100% * var(--odd));
+            translate: 0 calc(-1 * var(--edge) * (round(100%, 1px) + var(--gap)) * (1 - cos(var(--a))));
+            rotate: x calc(var(--a) * (2 * var(--odd) - 1));
+          }
+        }
+      }
+    }
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(28px);
+  }
+}
+@keyframes lift {
+  from {
+    transform: translateY(36px) scale(0.94);
+  }
+}
+@keyframes stage-stands-up {
+  from {
+    rotate: x -80deg;
+  }
+}
+@keyframes sheet-leans-back {
+  to {
+    rotate: x 22deg;
+  }
+}
+@keyframes phone-folds-away {
+  to {
+    rotate: y -74deg;
+  }
+}
+@keyframes piece-unfolds {
+  from {
+    --a: 80deg;
+  }
+}

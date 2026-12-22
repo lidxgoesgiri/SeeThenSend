@@ -1,0 +1,32 @@
+import Link from "next/link";
+import { Brand } from "@/components/brand";
+import { MotionToggle } from "@/components/motion/motion-toggle";
+
+const REPOSITORY = "https://github.com/lidxgoesgiri/SeeThenSend";
+const LINK = "inline-flex min-h-11 items-center no-underline";
+
+export const SiteFooter = () => (
+  <footer className="on-ink relative grid gap-6 bg-ink px-(--side) pt-14 pb-10 text-paper">
+    <span data-enter="" className="crease absolute inset-x-(--side) top-0 h-px bg-paper" />
+    <Brand />
+    <ul className="flex flex-wrap gap-x-7">
+      <li>
+        <a href={REPOSITORY} className={LINK}>
+          <span className="draws-line">Source code</span>
+        </a>
+      </li>
+      <li>
+        <a href={`${REPOSITORY}/blob/main/LICENSE`} className={LINK}>
+          <span className="draws-line">MIT licence</span>
+        </a>
+      </li>
+      <li>
+        <Link href="/study" className={LINK}>
+          <span className="draws-line">Volunteer study</span>
+        </Link>
+      </li>
+    </ul>
+    <p className="text-small text-on-dark">Layout and motion parts from 8B templates (MIT).</p>
+    <MotionToggle className="justify-self-start" />
+  </footer>
+);

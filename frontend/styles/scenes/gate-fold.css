@@ -1,0 +1,98 @@
+/* Two flaps close the box and open while it is scrolled into view: to the sides, or up and down on a phone. Adapted from
+   the 8B templates; see THIRD_PARTY_NOTICES.md. */
+@layer template.sections {
+  .gate {
+    perspective: 1800px;
+  }
+  .gate .flap {
+    position: relative;
+    z-index: 1;
+    transform-style: preserve-3d;
+  }
+  .gate .flap.first {
+    transform-origin: 100% 50%;
+  }
+  .gate .flap.last {
+    transform-origin: 0 50%;
+  }
+  .gate .face {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    backface-visibility: hidden;
+  }
+  .gate .back {
+    transform: rotateY(180deg);
+  }
+  @media (max-width: 767px) {
+    .gate .flap.first {
+      transform-origin: 50% 100%;
+    }
+    .gate .flap.last {
+      transform-origin: 50% 0;
+    }
+    .gate .back {
+      transform: rotateX(180deg);
+    }
+  }
+}
+
+@layer template.scenes {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) and (animation-range: entry) {
+      :root[data-motion="on"] {
+        .gate {
+          view-timeline: --gate block;
+        }
+        .gate :is(.flap, .shade) {
+          animation-name: flap-opens;
+          animation-timing-function: var(--fold);
+          animation-fill-mode: both;
+          animation-timeline: --gate;
+        }
+        .gate .flap.first {
+          --closed: 180deg;
+          animation-range: cover 20vh cover calc(42.3729% + 7.2881vh);
+        }
+        .gate .flap.last {
+          --closed: -180deg;
+          animation-range: cover calc(7.6271% + 17.7119vh) cover calc(50% + 5vh);
+        }
+        .gate .shade {
+          animation-name: flap-gets-light;
+          animation-timing-function: linear;
+          animation-range: cover calc(27.5424% + 11.7373vh) cover calc(48.7288% + 5.3814vh);
+        }
+        @media (max-width: 767px) {
+          .gate {
+            --axis: x;
+          }
+          .gate .flap.first {
+            --closed: -180deg;
+          }
+          .gate .flap.last {
+            --closed: 180deg;
+          }
+        }
+        /* Whoever uses the keys sees what they are on. */
+        .gate:has(:focus-visible) :is(.flap, .shade) {
+          animation: none;
+        }
+      }
+    }
+  }
+}
+
+@keyframes flap-opens {
+  from {
+    rotate: var(--axis, y) var(--closed);
+  }
+  to {
+    rotate: var(--axis, y) 0deg;
+  }
+}
+@keyframes flap-gets-light {
+  from {
+    opacity: 0.5;
+  }
+}
