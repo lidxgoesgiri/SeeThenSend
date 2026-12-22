@@ -44,11 +44,13 @@ type ShopperPageProps = {
   cacheKey: string;
   /** On its own, or inside the phone on the store's screen. The parent sets the height it has as `--screen`. */
   placement: "page" | "phone";
+  /** The link was tapped on this very screen, so the change to this page may be seen. */
+  isOpenedHere?: boolean;
   /** The store may want to look at the order again. */
   onChange?: () => void;
 };
 
-export function ShopperPage({ token, cacheKey, placement, onChange }: ShopperPageProps) {
+export function ShopperPage({ token, cacheKey, placement, isOpenedHere = false, onChange }: ShopperPageProps) {
   const { order, error, reload, replace } = useShopperOrder(token, cacheKey);
   const isRead = order !== undefined;
 
@@ -65,7 +67,7 @@ export function ShopperPage({ token, cacheKey, placement, onChange }: ShopperPag
   }, [isRead]);
 
   if (order) {
-    const props = { order, error, token, placement, reload, replace, onChange: () => onChange?.() };
+    const props = { order, error, token, placement, isOpenedHere, reload, replace, onChange: () => onChange?.() };
     return <ReadOrder {...props} />;
   }
   if (!error) return <EmptyOrder />;
@@ -109,12 +111,13 @@ type ReadOrderProps = {
   error: ApiError | undefined;
   token: string;
   placement: "page" | "phone";
+  isOpenedHere: boolean;
   reload: () => Promise<void>;
   replace: (order: ShopperOrder) => Promise<void>;
   onChange: () => void;
 };
 
-function ReadOrder({ order, error, token, placement, reload, replace, onChange }: ReadOrderProps) {
+function ReadOrder({ order, error, token, placement, isOpenedHere, reload, replace, onChange }: ReadOrderProps) {
   const now = useNow(60_000);
   const [chosenId, setChosenId] = useState(order.current_variant_id);
   const [showing, setShowing] = useState<Showing>("best");
@@ -259,7 +262,7 @@ function ReadOrder({ order, error, token, placement, reload, replace, onChange }
         <p className="text-small text-caption">Order {order.number}</p>
       </header>
       {error && <ProblemNotice error={error} side="shopper" doing="reading" />}
-      <HoldTape {...tape(order, now)} />
+      <HoldTape {...tape(order, now)} isNew={isOpenedHere} />
       <ProofFrame ref={frame} edge={isOpen ? "waiting" : "settled"} className={hasStep ? SMALL_PICTURE : PICTURE}>
         {stage()}
         {isWrapped && !hasStep && best.kind === "on_you" && (

@@ -1,11 +1,12 @@
 "use client";
 
-import { useId, type Ref } from "react";
+import { useDeferredValue, useId, useLayoutEffect, useRef, ViewTransition, type Ref } from "react";
 import { Loading } from "@/components/loading";
 import { Picture } from "@/components/proof/picture";
 import { labelOf } from "@/components/proof/status-tag";
 import type { Schema } from "@/lib/api/client";
 import { firstName, storeStatus } from "@/lib/copy/orders";
+import { play } from "@/lib/motion/play";
 import { boardAddress, groupOf, inOrder, type Group, type Tab } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { BoardLink } from "./board-link";
@@ -42,7 +43,9 @@ type OrderListProps = {
 
 export function OrderList({ Title, titleRef, orders, tab, openId, shownId, className }: OrderListProps) {
   const titleId = useId();
-  const rows = orders && inOrder(inTab(orders, tab));
+  // A list that was read again is drawn as a transition, and so its rows move to their new places.
+  const drawn = useDeferredValue(orders);
+  const rows = drawn && inOrder(inTab(drawn, tab));
   return (
     <section aria-labelledby={titleId} className={cn("@container grid content-start gap-3", className)}>
       <Title id={titleId} ref={titleRef} tabIndex={-1} className="justify-self-start text-screen">
@@ -68,30 +71,61 @@ export function OrderList({ Title, titleRef, orders, tab, openId, shownId, class
 type RowsProps = { rows: Order[]; tab: Tab; shownId: string | null };
 
 function Rows({ rows, tab, shownId }: RowsProps) {
+  const bar = useBar(shownId);
   if (rows.length === 0) return tab !== "all" && <p>{NOTHING[tab]}</p>;
   const areTryOns = rows.every(({ picture }) => picture.kind !== "garment");
   return (
     <>
       <p className="text-small text-caption">Pictures are AI-generated{areTryOns && " try-ons"}.</p>
       <ul className="border-t border-hairline">
-        {rows.map((order) => (
-          <OrderRow key={order.id} order={order} tab={tab} isShown={order.id === shownId} />
-        ))}
+        {rows.map((order) => {
+          const isShown = order.id === shownId;
+          return (
+            <ViewTransition
+              key={order.id}
+              default="none"
+              update={{ open: "none", default: isShown ? "row row-shown" : "row" }}
+            >
+              <OrderRow order={order} tab={tab} bar={isShown ? bar : null} />
+            </ViewTransition>
+          );
+        })}
       </ul>
     </>
   );
 }
 
-type OrderRowProps = { order: Order; tab: Tab; isShown: boolean };
+/** The bar next to the open order. It is carried along by its row, and it slides over when another order is opened. */
+function useBar(shownId: string | null) {
+  const bar = useRef<HTMLSpanElement>(null);
+  const last = useRef<{ id: string | null; top: number | undefined }>(null);
 
-function OrderRow({ order, tab, isShown }: OrderRowProps) {
+  useLayoutEffect(() => {
+    const top = bar.current?.parentElement?.offsetTop;
+    const from = last.current;
+    last.current = { id: shownId, top };
+    if (!from || from.id === shownId || from.top === undefined || top === undefined || from.top === top) return;
+    const slide = [{ transform: `translateY(${from.top - top}px)` }, { transform: "none" }];
+    void play(bar.current, slide, { duration: 320 });
+  });
+  return bar;
+}
+
+type OrderRowProps = {
+  order: Order;
+  tab: Tab;
+  /** Only for the order that is open. */
+  bar: Ref<HTMLSpanElement> | null;
+};
+
+function OrderRow({ order, tab, bar }: OrderRowProps) {
   const { id, product, current_variant, customer, picture } = order;
   const { look, text } = storeStatus(order);
   return (
     <li className="relative border-b border-hairline bg-paper">
       <BoardLink
         href={boardAddress(id, tab)}
-        aria-current={isShown || undefined}
+        aria-current={bar !== null || undefined}
         className="grid grid-cols-[56px_minmax(0,1fr)] gap-x-3 gap-y-1.5 p-3 pl-4.5 no-underline hover:[&_b]:underline @xl:grid-cols-[56px_minmax(0,1fr)_auto] @xl:items-center"
       >
         <span className="relative row-span-2 h-17.5 bg-photo @xl:row-span-1">
@@ -105,7 +139,7 @@ function OrderRow({ order, tab, isShown }: OrderRowProps) {
         </span>
         <span className={cn(labelOf(look), "justify-self-start")}>{text}</span>
       </BoardLink>
-      {isShown && <span aria-hidden data-slot="bar" className="absolute inset-y-0 left-0 w-1.5 bg-ink" />}
+      {bar && <span ref={bar} aria-hidden data-slot="bar" className="absolute inset-y-0 left-0 z-10 w-1.5 bg-ink" />}
     </li>
   );
 }

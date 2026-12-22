@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useEffectEvent, useLayoutEffect, useRef } from "react";
 import type { Look, Status } from "@/lib/copy/orders";
 import { play } from "@/lib/motion/play";
 import { useBefore } from "@/lib/motion/use-before";
@@ -15,17 +15,24 @@ const LOOK = {
 } satisfies Record<Look, string>;
 
 const strip = (look: Look) => cn("px-4 py-2 text-label leading-snug", LOOK[look]);
+const PULL = [{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0)" }];
+
+type HoldTapeProps = Status & {
+  /** The parcel turns up on a screen that somebody is looking at. */
+  isNew?: boolean;
+};
 
 /** The line around the parcel. When the order changes, the new tape is pulled over the old one. */
-export function HoldTape({ look, text }: Status) {
+export function HoldTape({ look, text, isNew = false }: HoldTapeProps) {
   const [before, forget] = useBefore<Status>({ look, text }, isSameStatus);
   const tape = useRef<HTMLParagraphElement>(null);
 
+  const pull = useEffectEvent(() => void play(tape.current, PULL, { duration: 420 }).then((last) => last && forget()));
+  const arrive = useEffectEvent(() => isNew && pull());
+  useLayoutEffect(() => void arrive(), []);
   useLayoutEffect(() => {
-    if (!before) return;
-    const pull = [{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0)" }];
-    void play(tape.current, pull, { duration: 420 }).then((last) => last && forget());
-  }, [before, forget]);
+    if (before) pull();
+  }, [before]);
 
   return (
     <div className="relative">

@@ -1,7 +1,7 @@
 const running = new WeakMap<Element, Animation>();
 
 /** The curves in styles/tokens.css, and an even pace. */
-type Curve = "out" | "fold" | "turn" | "slam" | "linear";
+type Curve = "out" | "rise" | "fold" | "turn" | "slam" | "linear";
 type Timing = { duration: number; delay?: number; curve?: Curve };
 
 /** The visitor's switch. A device that asks for less motion always wins over it. */

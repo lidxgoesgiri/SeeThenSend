@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { useSWRConfig } from "swr";
 import { DialogHome } from "@/components/confirm-dialog";
 import { ShopperPage } from "@/components/shopper/shopper-page";
 import type { Schema } from "@/lib/api/client";
 import { firstName } from "@/lib/copy/orders";
+import { play } from "@/lib/motion/play";
+import { useBefore } from "@/lib/motion/use-before";
 import { phoneShows, shopperToken, stateOf } from "@/lib/store";
 
 type PhonePaneProps = {
@@ -23,6 +25,7 @@ export function PhonePane({ order, message, onChange }: PhonePaneProps) {
   const labelId = useId();
   const name = firstName(order.customer.name);
   const shows = phoneShows(order, isLinkOpened);
+  const [showedBefore] = useBefore(shows, Object.is);
   useSameOrder(order);
 
   function openLink() {
@@ -49,6 +52,7 @@ export function PhonePane({ order, message, onChange }: PhonePaneProps) {
                 token={shopperToken(order.shopper_url)}
                 cacheKey={order.id}
                 placement="phone"
+                isOpenedHere={isLinkOpened}
                 onChange={onChange}
               />
             </DialogHome>
@@ -63,7 +67,9 @@ export function PhonePane({ order, message, onChange }: PhonePaneProps) {
                   Nothing yet. {name} gets the link when you prepare the message.
                 </p>
               )}
-              {shows === "message" && message && <Bubble message={message} onOpen={openLink} />}
+              {shows === "message" && message && (
+                <Bubble message={message} isNew={showedBefore === "nothing"} onOpen={openLink} />
+              )}
             </>
           )}
         </div>
@@ -85,12 +91,30 @@ function useSameOrder(order: Schema<"Order">) {
   }, [mutate, id, state]);
 }
 
-type BubbleProps = { message: Schema<"Message">; onOpen: () => void };
+type BubbleProps = {
+  message: Schema<"Message">;
+  /** It comes in while somebody is looking, a moment after the store wrote it. */
+  isNew: boolean;
+  onOpen: () => void;
+};
 
-function Bubble({ message: { text, shopper_url }, onOpen }: BubbleProps) {
+function Bubble({ message: { text, shopper_url }, isNew, onOpen }: BubbleProps) {
   const [before, after] = text.split(shopper_url);
+  const bubble = useRef<HTMLDivElement>(null);
+
+  const comeIn = useEffectEvent(() => {
+    if (!isNew) return;
+    const rise = [{ transform: "translateY(14px) scale(0.96)", opacity: 0 }, { transform: "none", opacity: 1 }];
+    void play(bubble.current, rise, { duration: 450, delay: 380 });
+  });
+  useLayoutEffect(() => comeIn(), []);
+
   return (
-    <div data-slot="bubble" className="relative mx-4 my-5 max-w-[88%] bg-paper px-4 py-3.5">
+    <div
+      ref={bubble}
+      data-slot="bubble"
+      className="relative mx-4 my-5 max-w-[88%] origin-bottom-left bg-paper px-4 py-3.5"
+    >
       {before}
       <button
         type="button"

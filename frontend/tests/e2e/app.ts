@@ -66,22 +66,50 @@ export async function answerWithSampleData(page: Page) {
   });
 }
 
-export type Move = { slot: string | null; duration: unknown; delay: unknown };
+export type Move = { slot: string | null; duration: unknown; delay: unknown; at: number };
 
-/** Call it before the page opens. Afterwards it tells what moved, for how long and after which pause. */
+/**
+ * Call it before the page opens. Afterwards it tells what moved, when, for how long and after which pause. The rows of
+ * the order list are moved by the browser itself, in a view transition.
+ */
 export async function recordMoves(page: Page): Promise<() => Promise<Move[]>> {
   await page.addInitScript(() => {
     const moves: Move[] = [];
     Object.assign(window, { moves });
+    // What takes no time is no move: React hides the rows that stay where they are in this way.
+    const record = (slot: string | null, { duration, delay }: { duration?: unknown; delay?: unknown }) => {
+      if (duration) moves.push({ slot, duration, delay, at: performance.now() });
+    };
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (frames, timing) {
-      const { duration, delay } = typeof timing === "object" ? timing : { duration: timing, delay: 0 };
-      moves.push({ slot: this.getAttribute("data-slot"), duration, delay });
+      record(this.getAttribute("data-slot"), typeof timing === "object" ? timing : { duration: timing, delay: 0 });
       return animate.call(this, frames, timing);
+    };
+    const start = document.startViewTransition;
+    document.startViewTransition = function (update) {
+      const transition = start.call(this, update);
+      const recordRows = () => {
+        for (const { effect } of document.getAnimations()) {
+          if (!(effect instanceof KeyframeEffect)) continue;
+          if (effect.pseudoElement?.startsWith("::view-transition-group(")) record("row", effect.getTiming());
+        }
+      };
+      transition.ready.then(recordRows, () => {});
+      return transition;
     };
   });
   return () => page.evaluate(() => (window as unknown as { moves: Move[] }).moves);
 }
+
+/** The duration and the pause of every move that something made. */
+export const movesOf = (moves: Move[], slot: string) =>
+  moves.filter((move) => move.slot === slot).map(({ duration, delay }) => [duration, delay]);
+
+/** Nothing is moving any more, and nothing keeps on moving. */
+export const comesToRest = (page: Page) =>
+  expect
+    .poll(() => page.evaluate(() => document.getAnimations().filter(({ playState }) => playState !== "finished").length))
+    .toBe(0);
 
 /** What axe finds that keeps somebody from using the page. */
 export async function barriers(page: Page) {

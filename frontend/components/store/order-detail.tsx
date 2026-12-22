@@ -104,6 +104,7 @@ function KnownOrder({ order, events, error, reload, replace, Title, titleRef, ha
   const name = firstName(order.customer.name);
   const isHeld = order.status === "on_hold";
   const isWritten = order.message_sent_at !== null;
+  const status = storeStatus(order);
   const instruction = whatToDo(order);
   const [toPack, note] = packing(order);
 
@@ -166,7 +167,8 @@ function KnownOrder({ order, events, error, reload, replace, Title, titleRef, ha
               )}
             </p>
             <div role="status">
-              <StatusTag {...storeStatus(order)} />
+              {/* The message comes first, and then what it changed. */}
+              <StatusTag {...status} delay={status.look === "waiting" ? 160 : 0} />
             </div>
           </div>
           <Title ref={titleRef} tabIndex={-1} className="justify-self-start text-screen">

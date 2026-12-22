@@ -34,17 +34,43 @@
 }
 
 @layer template.scenes {
+  /* Orders that change places in the list. The rest of the page stays live, and can be used meanwhile. */
+  :root {
+    view-transition-name: none;
+  }
+  ::view-transition {
+    pointer-events: none;
+  }
+  ::view-transition-group(.row) {
+    animation-duration: 320ms;
+    animation-timing-function: var(--out);
+  }
+  ::view-transition-old(.row),
+  ::view-transition-new(.row) {
+    animation-duration: 200ms;
+  }
+  /* The order that somebody is working on passes over the others, not behind them. */
+  ::view-transition-group(.row-shown) {
+    z-index: 1;
+  }
+
   /* The visitor's switch and the device's own setting both end every move. */
   :root[data-motion="off"] *,
   :root[data-motion="off"] *::before,
-  :root[data-motion="off"] *::after {
+  :root[data-motion="off"] *::after,
+  :root[data-motion="off"]::view-transition-group(*),
+  :root[data-motion="off"]::view-transition-old(*),
+  :root[data-motion="off"]::view-transition-new(*) {
     animation: none !important;
     transition: none !important;
   }
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
-    *::after {
+    *::after,
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
       animation: none !important;
       transition: none !important;
     }
