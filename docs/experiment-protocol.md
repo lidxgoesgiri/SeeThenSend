@@ -1,7 +1,8 @@
 # Study: are people surer about a parcel after seeing the garment worn?
 
-Written on 22 December 2026, before the first answer. The study is not open yet. It opens when at least six garments of
-the demo catalogue have a recorded try-on that kept its colour.
+Written on 22 December 2026, before the first answer. The study draws from seven garments of the demo catalogue,
+`experiment_variants` in [catalog.json](../backend/app/catalog/data/catalog.json). Each has a recorded try-on that kept
+its colour. The eighth, the plum pullover, is left out because its try-on shortened the sleeves.
 
 ## Question
 

@@ -249,6 +249,11 @@ def test_among_very_many_visitors_only_the_old_ones_are_forgotten(time, monkeypa
 # --- migrations ------------------------------------------------------------------------------------------
 
 
+def test_times_are_utc_wherever_the_database_server_is(api):
+    with db.tx() as c:
+        assert c.execute("SHOW timezone").fetchone() == {"TimeZone": "UTC"}
+
+
 def test_migrating_twice_changes_nothing(database):
     before = testdb.rows("SELECT version, applied_at FROM schema_migration")
     assert migrations.run(testdb.URL) == []
