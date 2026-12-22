@@ -271,6 +271,15 @@ def test_the_migrate_command_runs_by_itself(database):
 # --- logs --------------------------------------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("host", ["", "logging.basicConfig(format='%(message)s', stream=sys.stdout); "])
+def test_every_log_line_is_written_once(host):
+    """Vercel gives the root logger a handler before it imports the app, uvicorn does not."""
+    start = f"import logging, sys; {host}from app.platform import middleware; middleware.event('probe')"
+    backend = Path(__file__).resolve().parents[2]
+    out = subprocess.run([sys.executable, "-c", start], cwd=backend, capture_output=True, text=True, timeout=60)
+    assert (out.stdout + out.stderr).splitlines() == ['{"event": "probe"}']
+
+
 def test_one_json_line_per_request_names_the_route_not_the_address(api, caplog):
     with caplog.at_level(logging.INFO, "seethensend"):
         api.get("/health?sig=private-signature")

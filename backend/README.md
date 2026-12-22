@@ -35,7 +35,8 @@ try-ons to say how long one takes.
 ## Deploy it
 
 The service is a Vercel project of its own with this folder as its root, next to a Neon Postgres in the same region. It
-is not deployed yet.
+runs at `https://seethensend-api.vercel.app` and answers only the frontend. Its
+[health](https://seethensend-api.vercel.app/api/v1/health) is open to everyone.
 
 1. Set the variables of [.env.example](.env.example) in that project. A hosted app does not start while one of them is
    missing or too short, and its log names the variable. It refuses `CLOTHSY_MODE=mock`; `off` works without a key.
