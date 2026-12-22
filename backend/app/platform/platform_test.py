@@ -54,13 +54,14 @@ def test_a_complete_hosted_configuration_starts():
         ({"LIVE_ACCESS_CODE": None}, "LIVE_ACCESS_CODE"),
         ({"LIVE_ACCESS_CODE": "short-code"}, "LIVE_ACCESS_CODE"),
         ({"LIVE_DAILY_CAP": "many"}, "LIVE_DAILY_CAP"),
+        ({"LIVE_RESERVED_CREDITS": "-1"}, "LIVE_RESERVED_CREDITS"),
         ({"PROXY_SECRET": "short-proxy"}, "PROXY_SECRET"),
         ({"PROXY_SECRET": None}, "PROXY_SECRET"),
     ],
 )
 def test_a_hosted_app_refuses_to_start_and_names_the_variable_not_its_value(monkeypatch, change, names):
     env = {k: v for k, v in {**GOOD, **change}.items() if v is not None}
-    for key in [*GOOD, "LIVE_DAILY_CAP"]:
+    for key in [*GOOD, "LIVE_DAILY_CAP", "LIVE_RESERVED_CREDITS"]:
         monkeypatch.delenv(key, raising=False)
     for key, value in env.items():
         monkeypatch.setenv(key, value)

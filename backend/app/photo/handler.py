@@ -35,22 +35,24 @@ async def add_photo(order_id: OrderId, request: Request) -> PhotoAccepted:
 def _accept(
     order_id: UUID, code: str, variant_id: str | None, visitor: str | None, data: bytes | None
 ) -> PhotoAccepted:
-    if config.current().clothsy_mode == "live":
-        _require_code(code.strip(), visitor)
+    has_code = config.current().clothsy_mode == "live" and _knows_code(code.strip(), visitor)
     if data is None:
         missing = [{"field": "file", "problem": "A photo is needed"}]
         raise ProblemError("invalid-request", "Some fields are missing or wrong.", errors=missing)
     ratelimit.hit("photo", str(order_id), config.UPLOADS_PER_ORDER_HOUR)
-    tryon_id, delete_after = tryons.begin(order_id, variant_id, ingest(data))
+    tryon_id, delete_after = tryons.begin(order_id, variant_id, ingest(data), has_code=has_code)
     return PhotoAccepted(photo=PhotoState(delete_after=delete_after), tryon=tryons.follow(order_id, tryon_id))
 
 
-def _require_code(code: str, visitor: str | None) -> None:
-    """Live try-ons cost credits, so the first one of an order needs the code from the testing instructions."""
+def _knows_code(code: str, visitor: str | None) -> bool:
+    """Whether the code from the testing instructions came along. A wrong one is refused, needed or not."""
+    if not code:
+        return False
     ratelimit.check("code", visitor, config.WRONG_CODES_PER_VISITOR_HOUR)
     if not signing.same(code, config.current().live_access_code):
         ratelimit.hit("code", visitor, config.WRONG_CODES_PER_VISITOR_HOUR)
         raise ProblemError("access-code-invalid", "This access code is not right. It is in the testing instructions.")
+    return True
 
 
 @router.delete("/shopper/photo", status_code=204)

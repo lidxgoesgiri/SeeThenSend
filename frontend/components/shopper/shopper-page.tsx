@@ -121,6 +121,7 @@ const OUTDATED: ReadonlySet<ApiError["type"]> = new Set([
   "/problems/variant-unavailable",
   "/problems/live-tryon-unavailable",
   "/problems/consent-required",
+  "/problems/access-code-invalid",
   "/problems/photo-missing",
 ]);
 

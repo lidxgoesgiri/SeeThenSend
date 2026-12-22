@@ -18,6 +18,8 @@ type Complaints = { [Name in Field]?: string | undefined };
 
 const words = (type: ProblemType) => problemText({ type, problem: undefined }, { side: "shopper", doing: "sending" });
 
+const ENTER_CODE = "Enter the access code. It's in the testing instructions.";
+
 /** Which field has to change before the same request can work. */
 const FIELD: Partial<Record<ProblemType, Field>> = {
   "/problems/unsupported-image": "photo",
@@ -65,7 +67,8 @@ export function PhotoStep({ Title, order, colour, hasPhoto, onPhoto, onSend, onL
       const field = cause instanceof ApiError ? FIELD[cause.type] : undefined;
       if (!field || !(cause instanceof ApiError)) throw cause;
       if (field === "consent") setAgreed(false);
-      complain({ [field]: words(cause.type) });
+      // Without a code nothing was wrong with it: the open previews ran out while this page was read.
+      complain({ [field]: field === "code" && !code.trim() ? ENTER_CODE : words(cause.type) });
     }
   });
 
@@ -74,7 +77,7 @@ export function PhotoStep({ Title, order, colour, hasPhoto, onPhoto, onSend, onL
     const missing: Complaints = {
       ...(!hasPhoto && { photo: words("/problems/photo-missing") }),
       ...(!isAgreed && { consent: words("/problems/consent-required") }),
-      ...(needs_code && !code.trim() && { code: "Enter the access code. It's in the testing instructions." }),
+      ...(needs_code && !code.trim() && { code: ENTER_CODE }),
     };
     complain(missing);
     if (Object.keys(missing).length === 0) void send.run();
@@ -161,7 +164,9 @@ export function PhotoStep({ Title, order, colour, hasPhoto, onPhoto, onSend, onL
           <label htmlFor={field("code").id} className="font-semibold">
             Access code
           </label>
-          <p className="text-small text-caption">Judges: it&apos;s in the testing instructions.</p>
+          <p className="text-small text-caption">
+            The open previews are used up. Judges: the code is in the testing instructions.
+          </p>
           <input
             {...field("code")}
             type="text"
@@ -188,7 +193,7 @@ export function PhotoStep({ Title, order, colour, hasPhoto, onPhoto, onSend, onL
         </Button>
         <div className="flex items-center justify-between gap-4">
           <TextButton onClick={onLeave}>Not now</TextButton>
-          <p className="text-small text-caption">{count(remaining, "live preview")} left</p>
+          <p className="text-small text-caption">{count(remaining, "live preview")} {needs_code ? "with the code" : "left"}</p>
         </div>
         {onSample && (
           <TextButton className="justify-self-start" onClick={onSample}>

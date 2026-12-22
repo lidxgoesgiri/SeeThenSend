@@ -272,7 +272,7 @@ export interface paths {
         put?: never;
         /**
          * Add a photo and start a try-on
-         * @description The photo is turned upright, made smaller and stripped of metadata before it is stored. Sending the same photo again returns the try-on that is already running or ready. A different photo replaces the old one and deletes its pictures. Limit: 6 uploads per hour per order.
+         * @description The photo is turned upright, made smaller and stripped of metadata before it is stored. Sending the same photo again returns the try-on that is already running or ready. A different photo replaces the old one and deletes its pictures. Limit: 6 uploads per hour per order. Anyone may start a live try-on until only the credits are left that are kept for the access code.
          */
         post: operations["addPhoto"];
         /**
@@ -296,7 +296,7 @@ export interface paths {
         put?: never;
         /**
          * Try another colour on the stored photo
-         * @description Needs no access code again. A colour that is already running or ready is returned without using a credit.
+         * @description Needs no access code. A colour that is already running or ready is returned without using a credit.
          */
         post: operations["startTryOn"];
         delete?: never;
@@ -689,7 +689,7 @@ export interface components {
             demo_data: true;
         };
         /** @enum {string|null} */
-        LiveReason: "off" | "order_cap" | "workspace_cap" | "daily_cap" | "no_credits" | "engine_down" | null;
+        LiveReason: "off" | "order_cap" | "workspace_cap" | "no_credits" | "engine_down" | null;
         /** @enum {string} */
         TryOnStatus: "queued" | "rendering" | "ready" | "failed" | "deleted";
         ShopperOption: {
@@ -730,9 +730,9 @@ export interface components {
             live_tryon: {
                 available: boolean;
                 reason: components["schemas"]["LiveReason"];
-                /** @description The first photo needs the access code from the testing instructions */
+                /** @description What is open to everyone is used up, so the first photo needs the access code from the testing instructions */
                 needs_code: boolean;
-                /** @description Smallest of what the order, the workspace, the day and the known credits still allow */
+                /** @description Smallest of what the order, the workspace and the known credits still allow */
                 remaining: number;
             };
             can_answer: boolean;

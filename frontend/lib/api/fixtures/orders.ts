@@ -155,7 +155,6 @@ const STATES: Record<string, Partial<ShopperOrder>> = {
   off: closed("off"),
   "order-cap": closed("order_cap"),
   "workspace-cap": closed("workspace_cap"),
-  "daily-cap": closed("daily_cap"),
   "no-credits": closed("no_credits"),
   "engine-down": closed("engine_down"),
 };

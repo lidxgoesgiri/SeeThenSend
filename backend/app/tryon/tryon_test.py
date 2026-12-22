@@ -13,8 +13,10 @@ from app.catalog import service as catalog
 from app.platform import config
 from app.testkit import db as testdb
 from app.testkit import images
-from app.testkit.app import Store, photo, problem
+from app.testkit.app import Shopper, Store, photo, problem
 from app.testkit.fake_clothsy import AI_LABEL, XMP, error
+
+KEPT = config.load({}).live_reserved_credits
 
 
 def started(shopper) -> dict:
@@ -39,6 +41,12 @@ def refusal(response) -> str:
 
 def offer(shopper) -> dict:
     return shopper.page()["live_tryon"]
+
+
+def somebody_else(api) -> Shopper:
+    """The shopper of another store."""
+    store = Store(api)
+    return store.shopper(store.place())
 
 
 # --- the whole way --------------------------------------------------------------------------------------------------
@@ -155,7 +163,7 @@ def test_a_tryon_needs_a_stored_photo_and_an_open_order(shopper, time):
     for refused in (shopper.try_on("kurta-maroon"), shopper.add_photo()):
         assert (problem(refused), refused.json()["order_status"]) == ("order-already-resolved", "released")
     assert shopper.wait_for(running, time)["status"] == "ready"  # it was paid for, so the shopper still gets it
-    assert offer(shopper) == {"available": False, "reason": None, "needs_code": True, "remaining": 0}
+    assert offer(shopper) == {"available": False, "reason": None, "needs_code": False, "remaining": 0}
 
 
 # --- colour -----------------------------------------------------------------------------------------------------------
@@ -226,7 +234,7 @@ def test_a_tryon_the_service_gave_up_on_may_be_repeated_for_free(shopper, cloths
     clothsy.outcome, clothsy.credits = "failed", 1
     failed = shopper.wait_for(started(shopper), time)
     assert (failed["error"]["code"], failed["error"]["action"]) == ("engine-failed", "retry")
-    assert offer(shopper) == {"available": True, "reason": None, "needs_code": True, "remaining": 1}  # credit is back
+    assert offer(shopper) == {"available": True, "reason": None, "needs_code": False, "remaining": 1}  # credit is back
     clothsy.outcome = "success"
     again = shopper.try_on("kurta-teal").json()
     assert again["id"] != failed["id"]
@@ -487,14 +495,14 @@ def test_two_shoppers_cannot_both_use_the_last_credit(shopper, store, clothsy):
 
 
 def test_an_order_and_a_store_get_two_live_tryons(shopper, store, clothsy, time):
-    assert offer(shopper) == {"available": True, "reason": None, "needs_code": True, "remaining": 2}
+    assert offer(shopper) == {"available": True, "reason": None, "needs_code": False, "remaining": 2}
     started(shopper)
     assert offer(shopper)["remaining"] == 1
     second = store.shopper(store.place("tee-rust"))
     started(second)
     third = store.shopper(store.place("tee-rust"))
     assert refusal(third.add_photo()) == "workspace_cap"
-    assert offer(third) == {"available": False, "reason": "workspace_cap", "needs_code": True, "remaining": 0}
+    assert offer(third) == {"available": False, "reason": "workspace_cap", "needs_code": False, "remaining": 0}
     assert (third.page()["photo"], testdb.one("SELECT count(*) AS n FROM image")["n"]) == (None, 2)
     time.forward(hours=24, seconds=1)
     assert offer(third)["remaining"] == 2
@@ -515,11 +523,44 @@ def test_a_used_up_limit_is_told_without_asking_the_service(shopper, clothsy, mo
     assert len(clothsy.calls) == asked
 
 
-def test_all_visitors_share_a_daily_limit(shopper, api, clothsy, settings):
+def test_anyone_may_use_the_credits_that_are_not_kept_for_the_code(shopper, api, clothsy):
+    clothsy.credits = KEPT + 1
+    assert offer(shopper)["needs_code"] is False
+    assert shopper.add_photo(access_code=None).status_code == 202
+    late = somebody_else(api)
+    assert offer(late) == {"available": True, "reason": None, "needs_code": True, "remaining": 2}
+    assert problem(late.add_photo(access_code=None)) == "access-code-invalid"
+    assert (late.page()["photo"], clothsy.count("start")) == (None, 1)
+    assert late.add_photo().status_code == 202
+    assert shopper.try_on("kurta-maroon").status_code == 202  # whoever was let in may see the other colour too
+
+
+def test_the_code_also_works_when_the_open_tryons_of_the_day_are_used_up(shopper, api, clothsy, settings, time):
     settings(live_daily_cap=1)
-    started(shopper)
-    elsewhere = Store(api)
-    assert refusal(elsewhere.shopper(elsewhere.place("tee-rust")).add_photo()) == "daily_cap"
+    assert shopper.add_photo(access_code=None).status_code == 202
+    late = somebody_else(api)
+    assert offer(late)["needs_code"] is True
+    assert problem(late.add_photo(access_code=None)) == "access-code-invalid"
+    assert late.add_photo().status_code == 202
+    time.forward(hours=24, seconds=1)
+    assert offer(somebody_else(api))["needs_code"] is False
+
+
+def test_a_page_that_is_older_than_the_credits_is_told_to_ask_for_the_code(shopper, clothsy):
+    clothsy.credits = KEPT
+    assert offer(shopper)["needs_code"] is False  # nobody has asked Clothsy yet
+    assert problem(shopper.add_photo(access_code=None)) == "access-code-invalid"
+    assert offer(shopper) == {"available": True, "reason": None, "needs_code": True, "remaining": 2}
+    assert (testdb.rows("SELECT id FROM image"), clothsy.count("upload")) == ([], 0)
+
+
+def test_the_code_is_asked_for_once_per_order(shopper, clothsy, time):
+    clothsy.credits, clothsy.outcome = KEPT, "failed"
+    assert shopper.wait_for(started(shopper), time)["error"]["action"] == "retry"  # and it cost nothing
+    clothsy.outcome = "success"
+    assert offer(shopper)["needs_code"] is False
+    assert shopper.try_on("kurta-teal").status_code == 202
+    assert shopper.add_photo(photo("#8A5A3C"), access_code=None).status_code == 202
 
 
 def test_no_credits_or_no_service_means_no_photo_is_stored(shopper, clothsy, settings):
@@ -539,7 +580,7 @@ def test_no_credits_or_no_service_means_no_photo_is_stored(shopper, clothsy, set
 def test_the_page_stops_offering_when_the_last_credit_is_used(shopper, clothsy):
     clothsy.credits = 1
     started(shopper)
-    assert offer(shopper) == {"available": False, "reason": "no_credits", "needs_code": True, "remaining": 0}
+    assert offer(shopper) == {"available": False, "reason": "no_credits", "needs_code": False, "remaining": 0}
     clothsy.credits = 1  # someone bought more, which shows as soon as anyone asks
     assert shopper.try_on("kurta-maroon").status_code == 202
 
@@ -553,12 +594,12 @@ def test_a_deleted_photo_does_not_give_the_credit_back(shopper, clothsy, time):
     assert offer(shopper)["reason"] == "order_cap"
 
 
-def test_a_live_tryon_needs_the_access_code(shopper, clothsy, settings):
+def test_nobody_can_guess_the_access_code(shopper, clothsy, settings):
     settings(proxy_secret="s" * 32)
     shopper.api.headers.update({"X-Proxy-Secret": "s" * 32, "X-Client-Ip": "203.0.113.7"})
-    for code in (None, "", "wrong", "code-for-testinG", "é"):
+    for code in ("wrong", "code-for-testinG", "é"):
         assert problem(shopper.add_photo(access_code=code)) == "access-code-invalid"
-    for _ in range(5):
+    for _ in range(7):
         shopper.add_photo(access_code="wrong")
     blocked = shopper.add_photo()
     assert (problem(blocked), blocked.json()["retry_after"] > 3500) == ("rate-limited", True)
