@@ -100,6 +100,14 @@ def test_only_the_first_answer_counts(study):
     assert stored["variant_id"].endswith(shown["color_name"].lower())
 
 
+def test_a_repeated_answer_is_not_mixed_up_with_another_one(study):
+    someone, person = Person(study), Person(study)
+    someone.answer(3, "cancel", 1)
+    person.answer(2, "swap", 2)
+    first = person.answer(3, "send", 6)
+    assert person.answer(3, "cancel", 7).json() == first.json()
+
+
 def test_joining_needs_an_adult_who_agreed_to_the_present_text(study):
     for wrong in ({**AGREED, "adult": False}, {**AGREED, "consent_version": "2020-01-01"}):
         assert problem(study.post("/experiment/sessions", json=wrong)) == "consent-required"

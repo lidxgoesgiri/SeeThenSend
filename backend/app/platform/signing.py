@@ -62,7 +62,7 @@ def _image_mac(image_id: uuid.UUID, exp: int) -> str:
 
 
 def read_image(image_id: str, exp: str, sig: str, now: datetime) -> uuid.UUID | None:
-    if not (exp.isascii() and exp.isdecimal() and len(exp) <= 12 and sig.isascii()):
+    if not exp.isdecimal():
         return None
     try:
         id_ = uuid.UUID(image_id)
