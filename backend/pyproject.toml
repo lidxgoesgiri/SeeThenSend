@@ -42,12 +42,15 @@ target-version = "py312"
 extend-exclude = [".venv"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "S", "C4", "SIM", "RUF"]
+select = ["E", "F", "I", "B", "UP", "S", "C4", "SIM", "RUF", "TID251"]
 ignore = [
   "S101",   # asserts are the tests' language and the self-checks of pure functions
   "B008",   # FastAPI Depends defaults are the framework idiom
   "RUF001", "RUF002", "RUF003",  # rupee sign, multiplication sign and dashes are deliberate
 ]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"PIL.ImageMath".msg = "It can crash on a crafted picture (CVE-2026-137940), and no Pillow release fixes that yet."
 
 [tool.ruff.lint.per-file-ignores]
 "*_test.py" = ["S"]
