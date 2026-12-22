@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LogoMark } from "@/components/brand";
 import { MotionToggle } from "@/components/motion/motion-toggle";
 import { orderIn } from "@/lib/store";
 
@@ -19,8 +20,10 @@ export function TopBar() {
       <div className="mx-auto flex max-w-400 flex-wrap items-center gap-x-7 px-4 lg:px-6">
         <div className="flex h-14 items-center gap-2.5 whitespace-nowrap">
           <Link href="/" aria-label="SeeThenSend, the start page" className="-m-3 grid size-11 place-items-center">
-            <span className="size-5 border-2 border-dashed border-hold" />
+            <LogoMark className="size-5" />
           </Link>
+          {/* Our mark is not the logo of this store. */}
+          <span className="h-5 border-l border-hairline" />
           <p className="text-lead font-extrabold tracking-tight">
             Loom &amp; Lane <span className="text-small font-normal tracking-normal text-caption">demo store</span>
           </p>
