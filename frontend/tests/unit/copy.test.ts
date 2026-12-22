@@ -1,0 +1,160 @@
+import { describe, expect, test } from "vitest";
+import { ApiError, type Schema } from "@/lib/api/client";
+import { eventText } from "@/lib/copy/events";
+import { shopperStatus, storeStatus } from "@/lib/copy/orders";
+import { problemText } from "@/lib/copy/problems";
+import { failureTitle, liveReasonText, pictureCaption } from "@/lib/copy/tryon";
+
+const now = new Date("2026-12-22T06:00:00Z");
+const india = { timeZone: "Asia/Kolkata" };
+
+type Held = Pick<Schema<"OrderFields">, "status" | "attention" | "resolution" | "message_sent_at" | "customer">;
+const order = (change: Partial<Held>): Held => ({
+  status: "on_hold",
+  attention: "none",
+  resolution: null,
+  message_sent_at: "2026-12-22T05:00:00Z",
+  customer: { name: "Meera Iyer", city: "Chennai", address_line: "14 Lake Road" },
+  ...change,
+});
+
+describe("what the store reads", () => {
+  test.each<[Partial<Held>, string, string]>([
+    [{ message_sent_at: null }, "turn", "Send the message"],
+    [{ message_sent_at: null, attention: "no_answer" }, "turn", "Send the message"],
+    [{ attention: "address" }, "turn", "Address to check"],
+    [{ attention: "no_answer" }, "turn", "No answer yet"],
+    [{}, "waiting", "Waiting for Meera"],
+    [{ status: "released", resolution: "shopper_send" }, "sent", "Meera said send"],
+    [{ status: "released", resolution: "store_release" }, "sent", "Released by you"],
+    [{ status: "released", resolution: "rule_release" }, "sent", "Released by your rule"],
+    [{ status: "released", resolution: "not_held" }, "sent", "Not held"],
+    [{ status: "cancelled", resolution: "shopper_cancel" }, "stopped", "Meera cancelled"],
+    [{ status: "cancelled", resolution: "store_cancel" }, "stopped", "Cancelled by you"],
+    [{ status: "cancelled", resolution: "rule_cancel" }, "stopped", "Cancelled by your rule"],
+  ])("%o is %s: %s", (change, look, text) => {
+    expect(storeStatus(order(change))).toEqual({ look, text });
+  });
+});
+
+describe("what the shopper reads", () => {
+  type Seen = Pick<Schema<"ShopperOrder">, "attention" | "resolution" | "hold_until">;
+  const seen = (change: Partial<Seen>): Seen => ({
+    attention: "none",
+    resolution: null,
+    hold_until: "2026-12-23T04:10:00Z",
+    ...change,
+  });
+  test.each<[Partial<Seen>, string, string]>([
+    [{}, "turn", "Held for you until tomorrow, 09:40"],
+    [{ attention: "address" }, "turn", "We told the store your address is wrong. You can still answer."],
+    [{ attention: "no_answer" }, "turn", "Still held for you. The store is waiting for your answer."],
+    [{ resolution: "shopper_send" }, "sent", "Your answer: send it in Sage"],
+    [{ resolution: "shopper_cancel" }, "stopped", "Your answer: cancel"],
+    [{ resolution: "rule_cancel" }, "stopped", "No answer came in time, so the store cancelled it."],
+    [{ resolution: "not_held" }, "sent", "This order went straight out."],
+  ])("%o is %s: %s", (change, look, text) => {
+    expect(shopperStatus(seen(change), "Sage", now, india)).toEqual({ look, text });
+  });
+});
+
+describe("problems", () => {
+  const error = (type: string, more: Partial<Schema<"Problem">> = {}) =>
+    new ApiError({ type: `/problems/${type}` as Schema<"Problem">["type"], title: "t", status: 400, detail: "From the server.", ...more });
+
+  test("the words depend on who reads and on what was being done", () => {
+    expect(problemText(error("not-found"), { side: "shopper", doing: "reading" })).toBe(
+      "This link doesn't work. Ask the store to send it again.",
+    );
+    expect(problemText(error("not-found"), { side: "store", doing: "reading" })).toBe("We can't find that order.");
+    expect(problemText(error("internal"), { side: "store", doing: "reading" })).toBe("Something broke on our side. Try again.");
+    expect(problemText(error("internal"), { side: "store", doing: "sending" })).toBe(
+      "We're not sure that went through. Reload to check.",
+    );
+  });
+
+  test("waiting times and reasons come from the answer", () => {
+    expect(problemText(error("rate-limited", { retry_after: 90 }), { side: "store", doing: "sending" })).toBe(
+      "Too many tries. Wait 2 minutes.",
+    );
+    expect(
+      problemText(error("live-tryon-unavailable", { reason: "daily_cap" }), { side: "shopper", doing: "sending" }),
+    ).toBe("Today's live previews are used up. More tomorrow. You can still see it on a model and answer.");
+  });
+
+  test("a type we do not know shows what the server wrote", () => {
+    expect(problemText(error("brand-new"), { side: "store", doing: "reading" })).toBe("From the server.");
+  });
+
+  test("no connection has its own words", () => {
+    expect(problemText(new ApiError("offline"), { side: "shopper", doing: "reading" })).toBe(
+      "We can't reach the service. Check your connection and try again.",
+    );
+  });
+});
+
+describe("the log", () => {
+  const event = (change: Partial<Schema<"OrderEvent">>): Schema<"OrderEvent"> => ({
+    type: "created",
+    actor: "system",
+    at: "2026-12-22T04:10:00Z",
+    from_color: null,
+    to_color: null,
+    ...change,
+  });
+  const about = { firstName: "Meera", holdUntil: "2026-12-23T04:10:00Z", now, zone: india };
+  test.each<[Partial<Schema<"OrderEvent">>, string]>([
+    [{ type: "created" }, "Order came in"],
+    [{ type: "held" }, "Held until tomorrow, 09:40"],
+    [{ type: "message_sent", actor: "store" }, "You prepared the message"],
+    [{ type: "opened", actor: "shopper" }, "Meera opened it"],
+    [{ type: "swapped", actor: "shopper", from_color: "Cobalt", to_color: "Mustard" }, "Changed from Cobalt to Mustard"],
+    [{ type: "released", actor: "shopper" }, "Released by Meera"],
+    [{ type: "released", actor: "rule" }, "Released by your rule"],
+    [{ type: "released", actor: "system" }, "Released without asking"],
+    [{ type: "cancelled", actor: "store" }, "Cancelled by you"],
+  ])("%o reads %s", (change, text) => {
+    expect(eventText(event(change), about)).toBe(text);
+  });
+});
+
+describe("pictures", () => {
+  const picture = (change: Partial<Schema<"Picture">>, ai = true): Schema<"Picture"> => ({
+    kind: "on_model",
+    image: { url: "/x.jpg", width: 900, height: 1200, alt: "AI-generated try-on: tee in Rust", ai_generated: ai },
+    note: null,
+    recorded_at: "2026-12-21T06:00:00Z",
+    ...change,
+  });
+  test.each<[string, Partial<Schema<"Picture">>, boolean, string]>([
+    ["a try-on on the shopper", { kind: "on_you", recorded_at: null }, true, "AI-generated try-on. The real fit may differ."],
+    [
+      "a recorded try-on on a model",
+      {},
+      true,
+      "AI-generated try-on. The real fit may differ. On a model, recorded 21 December 2026.",
+    ],
+    [
+      "a recorded try-on on the example shopper",
+      { kind: "on_sample" },
+      true,
+      "AI-generated try-on. The real fit may differ. On an example shopper, recorded 21 December 2026.",
+    ],
+    ["a real garment photo", { kind: "garment", recorded_at: null }, false, "Garment photo."],
+    ["a generated garment picture", { kind: "garment", recorded_at: null }, true, "AI-generated picture of the garment."],
+  ])("%s", (_, change, ai, text) => {
+    expect(pictureCaption(picture(change, ai), india)).toBe(text);
+  });
+});
+
+test("a failed preview is named after what can be done about it", () => {
+  expect(failureTitle("retry")).toBe("The preview didn't finish.");
+  expect(failureTitle("new_photo")).toBe("That photo didn't work.");
+  expect(failureTitle("none")).toBe("We can't make this preview.");
+});
+
+test("every reason ends with what still works", () => {
+  expect(liveReasonText("off")).toBe(
+    "Live previews are switched off right now. You can still see it on a model and answer.",
+  );
+});

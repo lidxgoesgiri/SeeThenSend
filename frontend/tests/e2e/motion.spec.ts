@@ -1,0 +1,36 @@
+import { expect, test } from "./app";
+
+/** What moves while the pointer rests on the link back. */
+const moves = async (page: import("@playwright/test").Page) => {
+  await page.goto("/nowhere");
+  await page.getByRole("main").getByRole("link").hover();
+  return page.evaluate(() => document.getAnimations().length);
+};
+
+test.describe("on a device without a wish", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
+  test("the switch works from the keyboard, stops every move and is remembered", async ({ page }) => {
+    expect(await moves(page)).toBeGreaterThan(0);
+
+    await page.goto("/");
+    const motion = page.getByRole("switch", { name: "Motion" });
+    await expect(motion).toBeChecked();
+    for (let i = 0; i < 20 && !(await motion.evaluate((it) => it === document.activeElement)); i++) {
+      await page.keyboard.press("Tab");
+    }
+    await page.keyboard.press("Space");
+    await expect(motion).not.toBeChecked();
+
+    await page.reload();
+    await expect(motion).not.toBeChecked();
+    expect(await moves(page)).toBe(0);
+  });
+});
+
+test("a device that asks for less motion always wins, so there is nothing to switch", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
+  await expect(page.getByRole("switch", { name: "Motion" })).toBeHidden();
+  expect(await moves(page)).toBe(0);
+});
