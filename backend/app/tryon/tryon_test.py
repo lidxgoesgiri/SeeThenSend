@@ -234,6 +234,14 @@ def test_a_tryon_the_service_gave_up_on_may_be_repeated_for_free(shopper, cloths
     assert option(shopper)["tryon"] == {"id": again["id"], "status": "ready"}
 
 
+def test_why_the_service_gave_up_is_in_the_log_and_not_on_the_page(shopper, clothsy, time, caplog):
+    clothsy.outcome = "failed"
+    with caplog.at_level(logging.INFO, "seethensend"):
+        failed = shopper.wait_for(started(shopper), time)
+    assert "Words for people." in caplog.text
+    assert "Words for people." not in failed["error"]["message"]  # they are for the shop, and speak of its credits
+
+
 def test_a_requested_pause_is_kept(shopper, clothsy, time):
     clothsy.next("start", error("RATE_LIMITED", **{"Retry-After": "20"}))
     waiting = started(shopper)
