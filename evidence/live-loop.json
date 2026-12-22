@@ -1,0 +1,22 @@
+{
+  "site": "https://seethensend.vercel.app",
+  "service_version": "0.1.0",
+  "started_at": "2026-12-22T08:40:20Z",
+  "garment": "dress-cobalt",
+  "photo": "the catalogue's example shopper, an adult made by AI",
+  "measured_from": "the moment the photo was sent",
+  "photo_accepted_after_ms": 6092,
+  "ready_after_ms": 52279,
+  "picture_downloaded_after_ms": 52514,
+  "elapsed_ms_by_the_api": 50616,
+  "status_requests": 14,
+  "verdict": "match",
+  "drift_de00": 4.36,
+  "picture": {
+    "bytes": 158814,
+    "width": 1200,
+    "height": 1600,
+    "sha256": "2ef7d206147eb6aa9a9c4dff1de6949df27d0ade58ffbc67824944bbb9a32913",
+    "says_it_was_made_by_ai": true
+  }
+}

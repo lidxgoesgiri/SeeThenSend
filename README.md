@@ -19,6 +19,7 @@ try-on API.
 | [`backend/`](backend/README.md) | FastAPI service with Postgres |
 | [`frontend/`](frontend/README.md) | Next.js site: the store's board and the shopper's page |
 | [`docs/`](docs/experiment-protocol.md) | The protocol of a small study: are people surer about a parcel after seeing the garment worn? |
+| [`evidence/`](evidence/live-loop.json) | What was measured on the hosted site |
 
 ## Earlier work
 
