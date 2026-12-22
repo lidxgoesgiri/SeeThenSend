@@ -16,7 +16,7 @@ export function SiteBar({ sections }: SiteBarProps) {
   return (
     <header
       className={cn(
-        "sticky top-0 z-20 flex h-15 items-center justify-between gap-4 border-b border-hairline bg-paper px-(--side) transition-transform duration-350 ease-out focus-within:translate-y-0 lg:gap-6",
+        "sticky top-0 z-20 flex h-15 items-center gap-4 border-b border-hairline bg-paper px-(--side) transition-transform duration-350 ease-out focus-within:translate-y-0 lg:gap-6",
         isAway && "-translate-y-full",
       )}
     >
@@ -30,8 +30,10 @@ export function SiteBar({ sections }: SiteBarProps) {
           </a>
         ))}
       </nav>
-      <MotionToggle className="ml-auto whitespace-nowrap max-lg:hidden" />
-      <TryDemo isCompact />
+      <div className="ml-auto flex items-center gap-6">
+        <MotionToggle className="whitespace-nowrap max-lg:hidden" />
+        <TryDemo isCompact />
+      </div>
     </header>
   );
 }
