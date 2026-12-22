@@ -1,8 +1,12 @@
+import { readdirSync, readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 import { releaseProblems } from "./lib/release.ts";
 
-const problems = process.env.VERCEL_ENV === "production" ? releaseProblems(process.env) : [];
-if (problems.length > 0) throw new Error(`This build must not go out:\n- ${problems.join("\n- ")}`);
+if (process.env.VERCEL_ENV === "production") {
+  const pictures = readdirSync("public/hero").map((name) => ({ name, data: readFileSync(`public/hero/${name}`) }));
+  const problems = releaseProblems(process.env, pictures);
+  if (problems.length > 0) throw new Error(`This build must not go out:\n- ${problems.join("\n- ")}`);
+}
 
 const dev = process.env.NODE_ENV === "development";
 const contentSecurityPolicy = [
