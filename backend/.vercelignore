@@ -1,0 +1,11 @@
+# Only what is named here is uploaded. Everything else, .env above all, stays on this computer.
+/*
+!app
+!pyproject.toml
+!uv.lock
+!.python-version
+!vercel.json
+app/testkit
+app/conftest.py
+*_test.py
+__pycache__

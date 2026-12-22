@@ -31,6 +31,26 @@ and each makes its own database next to that one (`sts_test_gw0` and so on).
 
 With `--release` it also fails while a picture of the catalogue is a placeholder. At the moment they all are.
 
+## Deploy it
+
+The service is a Vercel project of its own with this folder as its root, next to a Neon Postgres in the same region. It
+is not deployed yet.
+
+1. Set the variables of [.env.example](.env.example) in that project. A hosted app does not start while one of them is
+   missing or too short, and its log names the variable. It refuses `CLOTHSY_MODE=mock`; `off` works without a key.
+2. Create the tables through the direct connection: `DATABASE_URL_UNPOOLED=... uv run python cmd/migrate.py`. The app
+   itself works through a pooler in transaction mode as well.
+3. `vercel deploy --dry` lists what would be uploaded, and `vercel deploy --prod` uploads it. Only what
+   [.vercelignore](.vercelignore) names leaves this computer, so `.env` never does.
+4. Walk through it, with `PROXY_SECRET` and `CRON_SECRET` as the service has them:
+
+   ```sh
+   uv run --env-file .env.production python cmd/smoke.py https://your-project.vercel.app
+   ```
+
+   It acts as a store and as a shopper and stops at the first thing that is wrong, for example a setting, a missing
+   picture, or an API that anyone may call. With `--live` it also makes one real try-on, which costs a credit.
+
 ## What happens to a photo
 
 1. **It is checked and cleaned.** The shopper confirms that she is an adult and that it is her own photo. The type is read
