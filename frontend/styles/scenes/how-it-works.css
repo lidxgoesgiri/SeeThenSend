@@ -1,0 +1,135 @@
+/* One picture stays in place while the steps pass it: the frame opens, the garment gets its colour, the proof line
+   settles, the label turns over and the tape is pulled. Adapted from the 8B templates; see THIRD_PARTY_NOTICES.md. */
+@layer template.scenes {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) and (animation-range: entry) {
+      :root[data-motion="on"] {
+        .how {
+          timeline-scope: --how;
+        }
+        .how .steps {
+          view-timeline: --how block;
+        }
+        .how .step {
+          min-height: 50vh;
+        }
+        .how .step:last-child {
+          min-height: 40vh;
+        }
+        .how :is(.done, .card, .in-colour, .near, .tag, .turns, .seal, [data-slot="edge"], [data-slot="edge"] + span) {
+          animation-timing-function: linear;
+          animation-fill-mode: both;
+          animation-timeline: --how;
+        }
+        .how .done {
+          transform-origin: 50% 0;
+          animation-name: line-grows-down;
+          animation-range: cover 13.8% cover 75.9%;
+        }
+        .how .card {
+          animation-name: frame-opens;
+          animation-timing-function: var(--turn);
+          animation-range: cover 13.8% cover 29.3%;
+        }
+        .how .in-colour {
+          animation-name: appears;
+          animation-range: cover 29.3% cover 44.8%;
+        }
+        .how [data-slot="edge"] {
+          animation-name: proof-line-settles, disappears;
+          animation-timing-function: var(--settle), linear;
+          animation-fill-mode: both, forwards;
+          animation-range: cover 44.8% cover 55.7%, cover 63% cover 66%;
+        }
+        .how .tag {
+          animation-name: label-comes-up;
+          animation-timing-function: var(--settle);
+          animation-range: cover 48% cover 55%;
+        }
+        .how .turns {
+          animation-name: label-turns-over;
+          animation-timing-function: var(--turn);
+          animation-range: cover 60% cover 67%;
+        }
+        .how .near {
+          animation-name: steps-back;
+          animation-timing-function: var(--rise);
+          animation-range: cover 60.3% cover 75.9%;
+        }
+        .how [data-slot="edge"] + span {
+          animation-name: appears;
+          animation-range: cover 63% cover 66%;
+        }
+        .how .seal {
+          animation-name: tape-is-pulled;
+          animation-timing-function: var(--turn);
+          animation-range: cover 69% cover 76%;
+        }
+      }
+    }
+  }
+}
+
+@keyframes line-grows-down {
+  from {
+    scale: 1 0;
+  }
+}
+@keyframes frame-opens {
+  from {
+    clip-path: inset(28% 22%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes appears {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes disappears {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes proof-line-settles {
+  from {
+    scale: 1.16;
+    opacity: 0;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
+@keyframes label-comes-up {
+  from {
+    translate: 0 140%;
+    opacity: 0;
+  }
+}
+@keyframes label-turns-over {
+  from {
+    rotate: y -180deg;
+  }
+}
+@keyframes steps-back {
+  from {
+    scale: 1.14;
+  }
+}
+@keyframes tape-is-pulled {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}

@@ -9,7 +9,9 @@ export type Status = { look: Look; text: string };
 
 type Resolution = NonNullable<Schema<"Resolution">>;
 type Order = Schema<"OrderFields">;
-type StoreView = Pick<Order, "attention" | "resolution" | "message_sent_at" | "customer">;
+type StoreView = Pick<Order, "attention" | "resolution" | "message_sent_at"> & {
+  customer: Pick<Order["customer"], "name">;
+};
 type ShopperView = Pick<Schema<"ShopperOrder">, "attention" | "resolution" | "hold_until">;
 
 export const firstName = (name: string) => name.split(" ")[0] ?? name;

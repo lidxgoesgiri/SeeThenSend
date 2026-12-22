@@ -1,0 +1,141 @@
+/* A shop photo that lies flat stands up, and the garment being worn sweeps over it. Adapted from the 8B templates; see
+   THIRD_PARTY_NOTICES.md. Where nothing moves, both pictures stand whole next to each other. */
+@layer template.sections {
+  .worn .frame {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .worn .sheet {
+    position: relative;
+  }
+  .worn .line {
+    display: none;
+  }
+}
+
+@layer template.scenes {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) and (animation-range: entry) {
+      :root[data-motion="on"] {
+        .worn .sheet,
+        .worn .line {
+          display: block;
+          position: absolute;
+          inset: 0;
+        }
+        .worn .line {
+          background: var(--paper);
+        }
+        .worn .swept {
+          background: var(--photo);
+        }
+        .worn .track {
+          view-timeline: --row block;
+        }
+        .worn :is(.frame, .near, .line, .swept, .shade) {
+          animation-timing-function: linear;
+          animation-fill-mode: both;
+          animation-timeline: --row;
+          animation-range: cover;
+        }
+        .worn .frame {
+          animation-name: photo-stands-up, photo-passes;
+        }
+        .worn .shade {
+          animation-name: photo-gets-light;
+        }
+        .worn .near {
+          animation-name: photo-steps-back;
+          animation-timing-function: var(--rise);
+          animation-range: cover 0% cover 44%;
+        }
+        .worn .line {
+          animation-name: line-sweeps;
+          animation-range: cover 26% cover 62%;
+        }
+        .worn .swept {
+          animation-name: worn-sweeps;
+          animation-range: cover 26% cover 62%;
+        }
+        @media (max-width: 767px) {
+          .worn {
+            --lies: 28deg;
+            --leans: -18deg;
+            --below: 40px;
+            --above: -20px;
+          }
+        }
+      }
+    }
+  }
+}
+
+@keyframes photo-stands-up {
+  0% {
+    rotate: x var(--lies, 46deg);
+    animation-timing-function: cubic-bezier(0.3333, 0.6667, 0.6667, 1);
+  }
+  44% {
+    rotate: x 0deg;
+  }
+  64% {
+    rotate: x 0deg;
+    animation-timing-function: cubic-bezier(0.3333, 0, 0.6667, 0.3333);
+  }
+  100% {
+    rotate: x var(--leans, -30deg);
+  }
+}
+@keyframes photo-passes {
+  0% {
+    translate: 0 var(--below, 90px);
+    animation-timing-function: cubic-bezier(0.3333, 0.6667, 0.6667, 1);
+  }
+  44% {
+    translate: 0 0;
+  }
+  64% {
+    translate: 0 0;
+    animation-timing-function: cubic-bezier(0.3333, 0, 0.6667, 0.3333);
+  }
+  100% {
+    translate: 0 var(--above, -50px);
+  }
+}
+@keyframes photo-gets-light {
+  0% {
+    opacity: 0.7;
+    animation-timing-function: cubic-bezier(0.3333, 0.6667, 0.6667, 1);
+  }
+  44% {
+    opacity: 0;
+  }
+  64% {
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.3333, 0, 0.6667, 0.3333);
+  }
+  100% {
+    opacity: 0.5;
+  }
+}
+@keyframes photo-steps-back {
+  from {
+    scale: 1.2;
+  }
+}
+@keyframes worn-sweeps {
+  from {
+    clip-path: polygon(116% 0, 116% 0, 116% 100%, 100% 100%);
+  }
+  to {
+    clip-path: polygon(0% 0, 116% 0, 116% 100%, -16% 100%);
+  }
+}
+@keyframes line-sweeps {
+  from {
+    clip-path: polygon(114% 0, 116% 0, 116% 100%, 98% 100%);
+  }
+  to {
+    clip-path: polygon(-2% 0, 116% 0, 116% 100%, -18% 100%);
+  }
+}

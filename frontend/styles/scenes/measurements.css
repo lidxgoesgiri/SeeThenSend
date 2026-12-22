@@ -1,0 +1,71 @@
+/* A line passes down the panel, and every bar grows as it is passed. Adapted from the 8B templates; see
+   THIRD_PARTY_NOTICES.md. */
+@layer template.sections {
+  .measured .bar {
+    transform-origin: 0 50%;
+  }
+  .measured .scan {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-bottom: 3px solid var(--ink);
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@layer template.scenes {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) and (animation-range: entry) {
+      :root[data-motion="on"] {
+        .measured {
+          view-timeline: --measured block;
+        }
+        .measured :is(.scan, .bar, .value) {
+          animation-timing-function: linear;
+          animation-fill-mode: both;
+          animation-timeline: --measured;
+        }
+        .measured .scan {
+          animation-name: scan-passes;
+          animation-range: cover 22vh cover 72vh;
+        }
+        .measured .bar {
+          animation-name: bar-grows;
+          animation-timing-function: var(--settle);
+          animation-range: cover calc(22vh + 50vh * var(--i) / var(--n))
+            cover calc(22vh + 50vh * (var(--i) + 1.5) / var(--n));
+        }
+        .measured .value {
+          animation-name: value-counts;
+          animation-range: cover calc(22vh + 50vh * (var(--i) + 0.4) / var(--n))
+            cover calc(22vh + 50vh * (var(--i) + 1) / var(--n));
+        }
+      }
+    }
+  }
+}
+
+@keyframes scan-passes {
+  0% {
+    translate: 0 -100%;
+    opacity: 1;
+  }
+  98% {
+    opacity: 1;
+  }
+  100% {
+    translate: 0 0;
+    opacity: 0;
+  }
+}
+@keyframes bar-grows {
+  from {
+    scale: 0 1;
+  }
+}
+@keyframes value-counts {
+  from {
+    opacity: 0.6;
+  }
+}

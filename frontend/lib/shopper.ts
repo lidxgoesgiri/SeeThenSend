@@ -41,15 +41,22 @@ const colourOf = (order: Pick<ShopperOrder, "options" | "current_variant_id">) =
 const answeredThemselves = (resolution: ShopperOrder["resolution"]) =>
   resolution === "shopper_send" || resolution === "shopper_cancel";
 
+type TapeOrder = Pick<
+  ShopperOrder,
+  "attention" | "resolution" | "hold_until" | "options" | "current_variant_id"
+>;
+
 /** The line across the top. When somebody else decided, the title of the receipt says who and this only says what. */
-export function tape(order: ShopperOrder, now: Date, zone: Zone = {}): Status {
+export function tape(order: TapeOrder, now: Date, zone: Zone = {}): Status {
   const status = shopperStatus(order, colourOf(order), now, zone);
   if (!order.resolution || answeredThemselves(order.resolution)) return status;
   return { ...status, text: status.look === "sent" ? "Sent" : "Cancelled" };
 }
 
 /** What a settled order says. Only the shopper's own answer gets a stamp and a thank you. */
-export function receipt(order: ShopperOrder): { title: string; stamp: Status | null; text: string } {
+export function receipt(
+  order: TapeOrder & Pick<ShopperOrder, "first_name" | "store_name" | "payment_method" | "total_inr">,
+): { title: string; stamp: Status | null; text: string } {
   const colour = colourOf(order);
   const { look, text: decision } = shopperStatus(order, colour, new Date());
   const isSent = look === "sent";

@@ -1,0 +1,73 @@
+/* A claim is crossed out by hand, an arrow comes in, and what is true slides into place. Adapted from the 8B templates;
+   see THIRD_PARTY_NOTICES.md. */
+@layer template.sections {
+  .wont .claim {
+    position: relative;
+  }
+  .wont .claim::after {
+    content: "";
+    position: absolute;
+    inset: 46% -3% auto;
+    height: 0.16em;
+    background: var(--ink);
+    clip-path: polygon(0 24%, 5% 0, 96% 12%, 100% 64%, 95% 100%, 3% 84%);
+    transform-origin: 0 50%;
+    rotate: -1.6deg;
+  }
+}
+
+@layer template.scenes {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) and (animation-range: entry) {
+      :root[data-motion="on"] {
+        .wont li {
+          view-timeline: --claim block;
+        }
+        .wont :is(.claim::after, .arrow, .truth) {
+          animation-fill-mode: both;
+          animation-timeline: --claim;
+        }
+        .wont .claim::after {
+          animation-name: is-crossed-out;
+          animation-timing-function: cubic-bezier(0.33, 0, 0.67, 1);
+          animation-range: cover 12vh cover 38vh;
+        }
+        .wont .arrow {
+          animation-name: arrow-comes-in;
+          animation-timing-function: var(--settle);
+          animation-range: cover 26vh cover 48vh;
+        }
+        .wont .truth {
+          animation-name: truth-slides-in;
+          animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+          animation-range: cover 34vh cover 56vh;
+        }
+        /* Below this width the sentence would leave the screen on its way. */
+        @media (max-width: 1023px) {
+          .wont {
+            --from: 16px;
+          }
+        }
+      }
+    }
+  }
+}
+
+@keyframes is-crossed-out {
+  from {
+    scale: 0 1;
+  }
+}
+@keyframes arrow-comes-in {
+  from {
+    translate: -60% 0;
+    scale: 0.2;
+    opacity: 0;
+  }
+}
+@keyframes truth-slides-in {
+  from {
+    translate: var(--from, 56px) 0;
+    opacity: 0.6;
+  }
+}
