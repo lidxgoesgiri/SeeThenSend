@@ -47,7 +47,7 @@ class Catalog(BaseModel):
 
 
 class Render(BaseModel):
-    """One entry of renders.json. Failures stay in the file, because the evidence counts them."""
+    """One entry of renders.json. Nothing is ever dropped, because the evidence counts every try-on."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -55,6 +55,9 @@ class Render(BaseModel):
     idempotency_key: str
     attempt: int
     input_sha256: str
+    requested_at: datetime | None = None
+    person_upload_id: str | None = None  # only while pending, so that the same start can be repeated
+    garment_upload_id: str | None = None
     clothsy_tryon_id: str | None = None
     file: str | None = None
     sha256: str | None = None
@@ -65,5 +68,5 @@ class Render(BaseModel):
     latency_ms: int | None = None
     poll_gap_ms: int | None = None
     error_code: str | None = None
-    earlier_failures: list[str] = []  # the error codes of attempts that this one replaced
     rendered_at: datetime | None = None
+    earlier: list["Render"] = []  # the ones that this one replaced

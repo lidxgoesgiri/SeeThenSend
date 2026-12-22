@@ -5,6 +5,7 @@ from PIL import Image
 
 from app import bootstrap
 from app.catalog import service as catalog
+from app.testkit import images
 
 
 def test_the_catalogue_offers_four_products_in_two_colours(api):
@@ -68,6 +69,23 @@ def test_pictures_made_by_a_model_say_so(api, shelf):
     assert teal["on_model"]["image"]["ai_generated"] is True
     assert maroon["garment"]["alt"] == "AI-generated picture: festive cotton kurta in maroon"
     assert maroon["garment"]["ai_generated"] is True
+
+
+def test_placeholders_are_found(shelf):
+    picture = shelf.folder / "images" / "tee-rust.jpg"
+    picture.write_bytes(images.jpeg(images.garment("#B5532A", "tee")))
+    catalog.load.cache_clear()
+    assert "tee-rust.jpg" not in catalog.placeholders()
+    picture.unlink()
+    images.fill_catalogue(shelf.folder)
+    catalog.load.cache_clear()
+    assert "tee-rust.jpg" in catalog.placeholders()
+
+
+@pytest.mark.release
+def test_nothing_is_a_placeholder_any_more():
+    assert catalog.placeholders() == []
+    assert "Placeholder" not in (catalog.FOLDER / "CREDITS.md").read_text(encoding="utf-8")
 
 
 def test_what_the_engine_is_told_names_the_colour_and_fits_its_limit():

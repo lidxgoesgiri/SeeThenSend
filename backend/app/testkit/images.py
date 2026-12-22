@@ -8,9 +8,10 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+from app.catalog.service import PLACEHOLDER
+
 SIZE = (900, 1200)
 BACKDROP = "#F1EFEB"
-PLACEHOLDER = b"PLACEHOLDER"  # stored as the JPEG comment, so a release check can find what is not real yet
 
 # Left half of each outline in hundredths of the picture, from the neck down; the right half mirrors it.
 SHAPES = {

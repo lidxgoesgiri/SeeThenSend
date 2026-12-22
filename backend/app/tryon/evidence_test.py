@@ -3,6 +3,11 @@ from statistics import median
 from app.platform import config
 
 
+def attempt(**fields) -> dict:
+    """An entry of renders.json that another one has replaced."""
+    return {"status": "failed", "idempotency_key": "cat-1", "attempt": 1, "input_sha256": "0" * 64, **fields}
+
+
 def evidence(api) -> dict:
     r = api.get("/evidence/tryons")
     assert r.status_code == 200, r.text
@@ -18,39 +23,38 @@ def test_without_tryons_there_are_no_numbers(api, shelf):
     }
 
 
-def test_recorded_and_live_tryons_count_together_and_failures_are_not_hidden(api, shelf, shopper, clothsy, time):
+def test_recorded_and_live_tryons_count_together_and_none_is_hidden(api, shelf, shopper, clothsy, time):
     shelf.record("kurta-teal", latency_ms=20_000, drift_de00=1.0)
     shelf.record("kurta-maroon", latency_ms=21_000, drift_de00=2.0)
     shelf.record("tee-rust", latency_ms=22_000, drift_de00=3.0)
     shelf.record("tee-forest", latency_ms=23_000, drift_de00=14.2, verdict="shifted")
     shelf.record("dress-mustard", latency_ms=24_000, verdict="unmeasured")
     shelf.record("dress-cobalt", status="failed", error_code="engine-failed")
-    shelf.record(
-        "pullover-plum", latency_ms=25_000, drift_de00=4.0, earlier_failures=["engine-failed", "photo-rejected"]
-    )
-    shelf.record("pullover-sage", status="pending", earlier_failures=["photo-rejected"])
+    shelf.record("pullover-plum", latency_ms=25_000, drift_de00=4.0, earlier=[attempt(error_code="engine-failed")])
+    replaced = attempt(status="ready", verdict="shifted", drift_de00=20.0, latency_ms=26_000, poll_gap_ms=2_500)
+    shelf.record("pullover-sage", status="pending", earlier=[attempt(error_code="photo-rejected"), replaced])
     live = shopper.wait_for(shopper.add_photo().json()["tryon"], time)
     clothsy.outcome = "failed"
     assert shopper.wait_for(shopper.try_on("kurta-maroon").json(), time)["status"] == "failed"
 
     assert evidence(api) == {
         "latency": {
-            "n": 7,
+            "n": 8,
             "excluded": 0,
-            "p50_ms": 22_000,
-            "p95_ms": 24_700,
+            "p50_ms": 22_500,
+            "p95_ms": 25_650,
             "min_ms": live["elapsed_ms"],
-            "max_ms": 25_000,
+            "max_ms": 26_000,
         },
         "colour": {
-            "n": 6,
-            "median_de00": round(median([1.0, 2.0, 3.0, 14.2, 4.0, live["drift_de00"]]), 2),
+            "n": 7,
+            "median_de00": round(median([1.0, 2.0, 3.0, 14.2, 4.0, 20.0, live["drift_de00"]]), 2),
             "match": 5,
-            "shifted": 1,
+            "shifted": 2,
             "unmeasured": 1,
             "threshold_de00": config.DRIFT_MAX_DE00,
         },
-        "outcomes": {"ready": 7, "failed": {"engine-failed": 3, "photo-rejected": 2}},
+        "outcomes": {"ready": 8, "failed": {"engine-failed": 3, "photo-rejected": 1}},
         "updated_at": time.now.isoformat().replace("+00:00", "Z"),
     }
 

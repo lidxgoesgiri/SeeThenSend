@@ -19,13 +19,12 @@ _LIVE = """
 
 
 def evidence() -> TryOnEvidence:
-    recorded = catalog.load().renders.values()
+    recorded = [r for latest in catalog.load().renders.values() for r in (*latest.earlier, latest)]
     with db.tx() as c:
         tryons = c.execute(_LIVE).fetchall()
     tryons += [r.model_dump() for r in recorded if r.status != "pending"]
     ready = [t for t in tryons if t["status"] == "ready"]
     failures = Counter(t["error_code"] for t in tryons if t["status"] == "failed")
-    failures.update(code for r in recorded for code in r.earlier_failures)
     times = [t["latency_ms"] for t in ready if _is_exact(t)]
     p50, p95 = _percentiles(times, 50, 95)
     drifts = [float(t["drift_de00"]) for t in ready if t["drift_de00"] is not None]

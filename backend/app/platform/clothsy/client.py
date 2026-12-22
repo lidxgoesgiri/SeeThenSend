@@ -138,4 +138,4 @@ def _require_clothsy(url: str) -> None:
     except httpx2.InvalidURL:
         raise Refused(0, "UNKNOWN_PICTURE_HOST") from None
     if u.scheme != "https" or u.port is not None or not u.host.endswith(_PICTURE_DOMAIN):
-        raise Refused(0, "UNKNOWN_PICTURE_HOST")
+        raise Refused(0, f"UNKNOWN_PICTURE_HOST {u.host}")

@@ -32,7 +32,8 @@ dev = [
 python_files = ["*_test.py"]
 testpaths = ["app"]
 pythonpath = ["."]
-addopts = "-q"
+addopts = "-q -m 'not release'"
+markers = ["release: passes only when the app is ready for visitors"]
 filterwarnings = ["error"]
 
 [tool.ruff]

@@ -18,6 +18,7 @@ from app.catalog.model import ImageRef, Picture, Render
 from app.platform import config
 
 FOLDER = Path(__file__).with_name("data")
+PLACEHOLDER = b"PLACEHOLDER"  # the comment inside a drawn stand-in
 CLOTHSY_TITLE_MAX = 120
 _WEARING = {"model": "a model", "sample": "an example shopper"}
 
@@ -140,6 +141,21 @@ def load() -> Stock:
         raise ValueError(f"experiment_variants must name different colours of the catalogue: {study}")
     people = {"model": files[book.people.model], "sample": files[book.people.sample]}
     return Stock(book.store_name, items, files, people, renders, study)
+
+
+def placeholders() -> list[str]:
+    """The pictures that only stand in for real ones. A release must not hold any."""
+    return sorted(f.name for f in load().files.values() if PLACEHOLDER in f.data)
+
+
+def record(name: str, render: Render, picture: bytes = b"") -> None:
+    """Write one entry of renders.json, after its picture. The file is replaced as a whole and never half written."""
+    if picture and render.file:
+        (FOLDER / "images" / render.file).write_bytes(picture)
+    new = FOLDER / "renders.json.new"
+    new.write_bytes(_RENDERS.dump_json({**load().renders, name: render}, indent=2, exclude_defaults=True) + b"\n")
+    new.replace(FOLDER / "renders.json")
+    load.cache_clear()
 
 
 def _read(name: str) -> File:

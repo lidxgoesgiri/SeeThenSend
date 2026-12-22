@@ -29,6 +29,8 @@ runs formatting, lint, the security linter, the contract linter (`npm ci` in `..
 a real Postgres (`TEST_DATABASE_URL`, default `sts_test` above), no network and no real time. They run in four processes,
 and each makes its own database next to that one (`sts_test_gw0` and so on).
 
+With `--release` it also fails while a picture of the catalogue is a placeholder. At the moment they all are.
+
 ## What happens to a photo
 
 1. **It is checked and cleaned.** The shopper confirms that she is an adult and that it is her own photo. The type is read
@@ -64,10 +66,25 @@ its link stops working on time anyway. To run it by hand:
 curl -H "Authorization: Bearer dev-cron-secret" http://127.0.0.1:8000/api/v1/internal/sweep
 ```
 
+## The recorded try-ons
+
+The catalogue shows every colour on a model, and two products on an example shopper as well. These pictures are real
+try-ons that are made beforehand, with the same client and the same colour check as those of shoppers. None has been made
+yet, and until then the catalogue shows the garment alone.
+
+```sh
+uv run --env-file .env python cmd/render_catalog.py                                 # what is missing, costs nothing
+uv run --env-file .env python cmd/render_catalog.py --yes --max-credits 3 --only 3  # makes the first three
+```
+
+It needs `CLOTHSY_API_KEY`, and every start costs a credit. `renders.json` names a try-on before it is started, so a run
+that was stopped goes on with the same one instead of buying another. One that failed or looks wrong is made again only
+with `--retry`.
+
 ## Where the numbers come from
 
 `GET /api/v1/evidence/tryons` puts the recorded try-ons of the catalogue and the live ones of shoppers together. Failures
-are counted, and the mock engine is not.
+are counted, and so are recorded try-ons that were replaced by newer ones. The mock engine is not.
 
 - **Time** runs from the request to the moment the checked result is stored. It includes the pause between two questions
   to Clothsy, so the real time is a little shorter, never longer. When that pause was above 5 seconds and above 10% of the
