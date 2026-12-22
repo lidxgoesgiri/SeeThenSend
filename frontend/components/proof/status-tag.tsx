@@ -14,7 +14,7 @@ const LOOK = {
 } satisfies Record<Look, string>;
 
 export const labelOf = (look: Look) =>
-  cn("inline-flex items-center justify-center text-label whitespace-nowrap", LOOK[look]);
+  cn("inline-flex items-center justify-center text-label", LOOK[look]);
 
 export const isSameStatus = (a: Status, b: Status) => a.look === b.look && a.text === b.text;
 

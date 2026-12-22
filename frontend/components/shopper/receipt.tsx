@@ -3,15 +3,8 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { labelOf } from "@/components/proof/status-tag";
 import type { Status } from "@/lib/copy/orders";
-import { play } from "@/lib/motion/play";
+import { dropStamp } from "@/lib/motion/stamp";
 import { cn } from "@/lib/utils";
-
-const FALL = [
-  { transform: "scale(2.3) rotate(-28deg)", opacity: 0 },
-  { opacity: 1, offset: 0.55 },
-  { transform: "none", opacity: 1 },
-];
-const GIVE_WAY = [{ transform: "none" }, { transform: "scale(0.985)", offset: 0.35 }, { transform: "none" }];
 
 type ReceiptProps = {
   stamp: Status | null;
@@ -26,9 +19,7 @@ export function Receipt({ stamp, text, isFresh, children }: ReceiptProps) {
   const mark = useRef<HTMLSpanElement>(null);
 
   useLayoutEffect(() => {
-    if (!isFresh || !mark.current) return;
-    void play(mark.current, FALL, { duration: 360, delay: 220, curve: "slam" });
-    void play(paper.current, GIVE_WAY, { duration: 140, delay: 570 });
+    if (isFresh && mark.current) dropStamp(mark.current, paper.current, 220);
   }, [isFresh]);
 
   return (

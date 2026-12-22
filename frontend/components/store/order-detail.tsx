@@ -155,9 +155,9 @@ function KnownOrder({ order, events, error, reload, replace, Title, titleRef, ha
             {error.type === "/problems/unauthorized" && <StartStore>Start a new one</StartStore>}
           </ProblemNotice>
         )}
-        <header className="grid gap-1">
+        <header className="grid grid-cols-1 gap-1">
           <div className="flex items-center justify-between gap-4">
-            <p className="text-small text-caption">
+            <p className="min-w-0 text-small text-caption">
               Order {order.number}
               {order.shopper_tried_on && (
                 <>
@@ -166,7 +166,7 @@ function KnownOrder({ order, events, error, reload, replace, Title, titleRef, ha
                 </>
               )}
             </p>
-            <div role="status">
+            <div role="status" className="max-w-3/5 shrink-0">
               {/* The message comes first, and then what it changed. */}
               <StatusTag {...status} delay={status.look === "waiting" ? 160 : 0} />
             </div>

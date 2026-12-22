@@ -3,8 +3,6 @@
 import { ArrowLeft } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { ProblemPage } from "@/components/problem-notice";
-import { Button } from "@/components/ui/button";
 import { boardAddress, firstToOpen, orderIn, tabIn, type Tab } from "@/lib/store";
 import { useMedia } from "@/lib/use-media";
 import { cn } from "@/lib/utils";
@@ -12,8 +10,8 @@ import { BoardLink } from "./board-link";
 import { DemoGuide } from "./demo-guide";
 import { EmptyDetail, OrderDetail } from "./order-detail";
 import { OrderList } from "./order-list";
-import { StartStore } from "./start-store";
 import { useOrders } from "./store-data";
+import { StoreProblem } from "./store-problem";
 
 /** The server does not know what stands behind the question mark, so its page starts with every order. */
 export const Board = () => (
@@ -54,19 +52,7 @@ function BoardAt({ tab }: BoardAtProps) {
     (openId ? orderTitle : listTitle).current?.focus();
   }, [openId]);
 
-  if (error && !orders) {
-    return (
-      <div className="mx-auto max-w-400 lg:px-2">
-        <ProblemPage error={error} side="store">
-          {error.type === "/problems/unauthorized" ? (
-            <StartStore>Start a new one</StartStore>
-          ) : (
-            <Button onClick={reload}>Try again</Button>
-          )}
-        </ProblemPage>
-      </div>
-    );
-  }
+  if (error && !orders) return <StoreProblem error={error} reload={reload} />;
   return (
     <div
       className={cn(

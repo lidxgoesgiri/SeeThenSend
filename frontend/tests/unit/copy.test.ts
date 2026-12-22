@@ -3,7 +3,9 @@ import { ApiError, type Schema } from "@/lib/api/client";
 import { eventText } from "@/lib/copy/events";
 import { packing, shopperStatus, storeStatus, whatToDo } from "@/lib/copy/orders";
 import { problemText } from "@/lib/copy/problems";
-import { failureTitle, liveReasonText, pictureCaption } from "@/lib/copy/tryon";
+import { waitText, waitsWith } from "@/lib/copy/rules";
+import { summaryText } from "@/lib/copy/summary";
+import { failureTitle, liveReasonText, pictureCaption, shortCaption } from "@/lib/copy/tryon";
 
 const now = new Date("2026-12-22T06:00:00Z");
 const india = { timeZone: "Asia/Kolkata" };
@@ -195,4 +197,65 @@ test("every reason ends with what still works", () => {
   expect(liveReasonText("off")).toBe(
     "Live previews are switched off right now. You can still see it on a model and answer.",
   );
+});
+
+describe("what the messages changed", () => {
+  const ANSWERED = "40% of messages answered, usually after 18 minutes.";
+  const SAVED = "1 parcel not sent, about ₹160 saved if a refused parcel costs ₹160.";
+  const nothingSaved = { dispatches_avoided: 0, avoided_cost_inr: 0 };
+
+  test.each<[Partial<Parameters<typeof summaryText>[0]>, string]>([
+    [{}, `${ANSWERED} ${SAVED}`],
+    [
+      { dispatches_avoided: 8, avoided_cost_inr: 1280 },
+      `${ANSWERED} 8 parcels not sent, about ₹1,280 saved if a refused parcel costs ₹160.`,
+    ],
+    [{ rto_cost_inr: 0, avoided_cost_inr: 0 }, `${ANSWERED} 1 parcel not sent.`],
+    [nothingSaved, ANSWERED],
+    [{ ...nothingSaved, answer_rate: 0, median_minutes_to_answer: null }, "0% of messages answered."],
+    [{ answer_rate: null, median_minutes_to_answer: null }, SAVED],
+    [{ ...nothingSaved, answer_rate: null, median_minutes_to_answer: null }, ""],
+  ])("%o reads: %s", (change, text) => {
+    const summary = { answer_rate: 0.4, median_minutes_to_answer: 18, dispatches_avoided: 1, avoided_cost_inr: 160, rto_cost_inr: 160 };
+    expect(summaryText({ ...summary, ...change })).toBe(text);
+  });
+
+  test.each([
+    [0.4, "within a minute"],
+    [1.2, "after 1 minute"],
+    [90, "after 90 minutes"],
+    [125, "after 2 hours"],
+    [4320, "after 72 hours"],
+  ])("a median of %d minutes is usually %s", (median_minutes_to_answer, text) => {
+    expect(summaryText({ answer_rate: 0.667, median_minutes_to_answer, ...nothingSaved, rto_cost_inr: 160 })).toBe(
+      `67% of messages answered, usually ${text}.`,
+    );
+  });
+});
+
+describe("how long an order waits", () => {
+  test.each([
+    [5, "5 minutes"],
+    [60, "1 hour"],
+    [90, "90 minutes"],
+    [1440, "24 hours"],
+    [1500, "25 hours"],
+    [2880, "2 days"],
+    [10_080, "7 days"],
+  ])("%d minutes is %s", (minutes, text) => {
+    expect(waitText(minutes)).toBe(text);
+  });
+
+  test("the choices go from five minutes to seven days and keep the one the store has", () => {
+    const usual = waitsWith(1440);
+    expect([usual[0], usual.at(-1)]).toEqual([5, 10_080]);
+    expect(waitsWith(100)).toEqual([...usual, 100].toSorted((a, b) => a - b));
+  });
+});
+
+test("next to a small picture stands only what it is", () => {
+  const image = { ai_generated: true };
+  expect(shortCaption({ kind: "garment", image: { ai_generated: false } })).toBe("Garment photo.");
+  expect(shortCaption({ kind: "garment", image })).toBe("AI-generated picture.");
+  expect(shortCaption({ kind: "on_model", image })).toBe("AI-generated try-on.");
 });

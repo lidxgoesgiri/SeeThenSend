@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import useSWRImmutable from "swr/immutable";
 import { api, ApiError, type Schema } from "@/lib/api/client";
 import { focusMain } from "@/lib/focus";
+import { load } from "@/lib/picture";
 import { tokenStore } from "@/lib/session";
 
 type StudySession = Schema<"StudySession">;
@@ -11,12 +12,6 @@ const placeKey = tokenStore("study");
 
 /** The text that was agreed to has changed since, and the study began anew. */
 const isOver = (cause: unknown) => cause instanceof ApiError && cause.type === "/problems/not-found";
-
-function load(url: string): Promise<void> {
-  const image = new Image();
-  image.src = url;
-  return image.decode();
-}
 
 /** A picture that comes late, or not at all, would change some of the orders only. So all come before the first. */
 async function withPictures(session: StudySession): Promise<StudySession> {

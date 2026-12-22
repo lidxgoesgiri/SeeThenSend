@@ -2,8 +2,9 @@ import { createContext, useContext } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import useSWRImmutable from "swr/immutable";
 import { api, type ApiError, type Schema } from "@/lib/api/client";
+import { load } from "@/lib/picture";
 import { tokenStore } from "@/lib/session";
-import { awaitsAnswer } from "@/lib/store";
+import { awaitsAnswer, stateOf } from "@/lib/store";
 import { pause } from "@/lib/utils";
 
 type Order = Schema<"Order">;
@@ -24,6 +25,28 @@ export function useOrders() {
   );
   return { orders: data?.orders, error, reload: async () => void (await mutate()) };
 }
+
+/** What the messages changed so far, counted again whenever one of the orders is not what it was. */
+export function useSummary(orders: Order[] | undefined) {
+  const token = useStoreToken();
+  const key = token && orders ? ["summary", orders.map(stateOf).join()] : null;
+  return useSWR<Schema<"Summary">, ApiError>(key, () => api.summary(token), { keepPreviousData: true }).data;
+}
+
+/** How this store holds its orders. */
+export function useSettings() {
+  const token = useStoreToken();
+  return useSWR<Schema<"Settings">, ApiError>(token ? "settings" : null, () => api.settings(token));
+}
+
+/** What the shop sells. The garments come with their pictures, unless those take longer than a moment. */
+export const useCatalog = () =>
+  useSWRImmutable<Schema<"Catalog">, ApiError>("catalog", async () => {
+    const catalog = await api.catalog();
+    const pictures = catalog.products.flatMap(({ variants }) => variants.slice(0, 1).map(({ garment }) => load(garment.url)));
+    await Promise.race([Promise.allSettled(pictures), pause(1500)]);
+    return catalog;
+  });
 
 /** An order with its log, read again every five seconds while somebody may answer it. */
 export function useOrder(id: string) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { addTransitionType, startTransition, type ComponentProps, type MouseEvent } from "react";
+import type { ComponentProps, MouseEvent } from "react";
 
 type BoardLinkProps = ComponentProps<"a"> & { href: string };
 
@@ -13,9 +13,5 @@ function open(event: MouseEvent, href: string) {
   // Those who want a new tab or window get one.
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  if (href === location.pathname + location.search) return;
-  startTransition(() => {
-    addTransitionType("open");
-    history.pushState(null, "", href);
-  });
+  if (href !== location.pathname + location.search) history.pushState(null, "", href);
 }

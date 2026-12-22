@@ -14,8 +14,9 @@ const LOOK = {
   stopped: "bg-paper text-ink inset-ring inset-ring-ink",
 } satisfies Record<Look, string>;
 
-const strip = (look: Look) => cn("px-4 py-2 text-label leading-snug", LOOK[look]);
-const PULL = [{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0)" }];
+export const tapeOf = (look: Look) => cn("px-4 py-2 text-label leading-snug", LOOK[look]);
+/** From the left, over whatever is there. */
+export const PULL = [{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0)" }];
 
 type HoldTapeProps = Status & {
   /** The parcel turns up on a screen that somebody is looking at. */
@@ -37,11 +38,11 @@ export function HoldTape({ look, text, isNew = false }: HoldTapeProps) {
   return (
     <div className="relative">
       {before && (
-        <p aria-hidden className={cn(strip(before.look), "absolute inset-0 overflow-hidden")}>
+        <p aria-hidden className={cn(tapeOf(before.look), "absolute inset-0 overflow-hidden")}>
           {before.text}
         </p>
       )}
-      <p ref={tape} role="status" data-slot="tape" className={cn(strip(look), "relative")}>
+      <p ref={tape} role="status" data-slot="tape" className={cn(tapeOf(look), "relative")}>
         {text}
       </p>
     </div>

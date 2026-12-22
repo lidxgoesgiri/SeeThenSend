@@ -24,6 +24,14 @@ export function pictureCaption({ kind, image, note, recorded_at }: Schema<"Pictu
   return who && recorded_at ? `${AI_CAPTION} ${who}, recorded ${fullDate(recorded_at, zone)}.` : AI_CAPTION;
 }
 
+type Seen = { kind: Schema<"Picture">["kind"]; image: Pick<Schema<"ImageRef">, "ai_generated"> };
+
+/** The caption where there is only room for what it is. */
+export function shortCaption({ kind, image }: Seen): string {
+  if (kind !== "garment") return "AI-generated try-on.";
+  return image.ai_generated ? "AI-generated picture." : "Garment photo.";
+}
+
 /** Why nobody can start a preview. */
 export const LIVE_REASON = {
   off: "Live previews are switched off right now.",

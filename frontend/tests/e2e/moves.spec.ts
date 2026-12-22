@@ -96,6 +96,19 @@ test("another tab moves nothing, another order only the bar next to it", async (
   await comesToRest(page);
 });
 
+test("an order opens while the list is still moving", async ({ page, request }) => {
+  await openBoard(page, request, 1006);
+  await expect(prepare(page)).toBeVisible();
+  const browser = await page.context().newCDPSession(page);
+  await browser.send("Animation.enable");
+  await browser.send("Animation.setPlaybackRate", { playbackRate: 0.05 });
+  await prepare(page).click();
+  await expect(row(page, /Waiting for Ritu/)).toBeVisible();
+  // It is on its way, so this does not wait until it stands still.
+  await row(page, /Priya/).click({ force: true });
+  await expect(phone(page).getByRole("heading", { name: "Priya, shall we send it?" })).toBeVisible();
+});
+
 test("with motion switched off the same changes are simply there", async ({ page, request }) => {
   await page.addInitScript(() => localStorage.setItem("sts-motion", "off"));
   const moves = await recordMoves(page);

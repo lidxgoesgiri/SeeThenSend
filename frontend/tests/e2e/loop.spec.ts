@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
-import { barriers, expect, openBoard, sidewaysOverflow, test } from "./app";
+import { barriers, expect, fillStore, openBoard, sidewaysOverflow, smallTargets, test } from "./app";
+import type { Schema } from "../../lib/api/client";
 import { takePhoto } from "./camera";
 
 const list = (page: Page) => page.getByRole("region", { name: "Orders", exact: true });
@@ -163,6 +164,19 @@ test.describe("the store and the shopper on one screen", () => {
   });
 });
 
+test("one sentence says what the messages changed, and an answer changes it", async ({ page, request }) => {
+  await openBoard(page, request, 1005);
+  const summary = list(page).getByText("Example data").locator("..");
+  await expect(summary).toBeVisible();
+  await expect(summary).toHaveText(
+    "40% of messages answered, usually after 18 minutes. 1 parcel not sent, about ₹160 saved if a refused parcel costs ₹160. Example data",
+  );
+  await phone(page).getByRole("button", { name: "Cancel my order" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel my order" }).click();
+  await expect(summary).toContainText("60% of messages answered, usually after ", { timeout: 3000 });
+  await expect(summary).toContainText("2 parcels not sent, about ₹320 saved if a refused parcel costs ₹160. Example data");
+});
+
 test.describe("getting to an order", () => {
   test("one press opens a demo store with six orders", async ({ page }) => {
     await page.goto("/store");
@@ -237,7 +251,93 @@ test.describe("getting to an order", () => {
   });
 });
 
+/** What the backend answers, changed on its way to the page. */
+async function change<Answer>(page: Page, path: string | RegExp, changed: (answer: Answer) => Answer) {
+  await page.route(path, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: changed(await response.json()) });
+  });
+}
+
+test.describe("more or less than usual", () => {
+  // The last answer may still be on its way when a test ends.
+  test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
+  test("a full store: the last order opens without losing the place in the list", async ({ page, request }) => {
+    const store = await openBoard(page, request);
+    await fillStore(store);
+    await page.reload();
+    const rows = list(page).locator("li:has(img)");
+    await expect(rows).toHaveCount(50);
+    await expect(page.getByRole("link", { name: "All 50" })).toBeVisible();
+
+    const last = rows.last().getByRole("link");
+    await last.scrollIntoViewIfNeeded();
+    const before = await page.evaluate(() => scrollY);
+    expect(before).toBeGreaterThan(1000);
+    await last.click();
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+  });
+
+  test("long names keep to their places", async ({ page, request }) => {
+    const longest = "Thiruvenkatasamy Balasubramaniam-Krishna";
+    expect(longest).toHaveLength(40);
+    const lengthen = <Order extends Schema<"Order">>(order: Order): Order => ({
+      ...order,
+      shopper_tried_on: true,
+      customer: { ...order.customer, name: longest },
+      product: { ...order.product, title: "Hand-embroidered festive cotton kurta set" },
+    });
+    await change<Schema<"OrderList">>(page, "**/api/v1/store/orders", ({ orders }) => ({ orders: orders.map(lengthen) }));
+    await change<Schema<"OrderDetail">>(page, /\/api\/v1\/store\/orders\/[^/]+$/, lengthen);
+    await change<Schema<"ShopperOrder">>(page, "**/api/v1/shopper/order", (order) => ({ ...order, first_name: "Thiruvenkatasamy" }));
+    const store = await openBoard(page, request);
+    for (const width of [320, 360, 768, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/store");
+      await expect(list(page).getByText("Thiruvenkatasamy said send")).toBeVisible();
+      expect(await sidewaysOverflow(page), `the list at ${width}`).toEqual([]);
+      await page.goto(`/store/orders/${store.order(1005).id}`);
+      await expect(status(page)).toHaveText("Waiting for Thiruvenkatasamy");
+      await expect(log(page).getByRole("listitem").first()).toBeVisible();
+      expect(await sidewaysOverflow(page), `an order at ${width}`).toEqual([]);
+    }
+  });
+
+  test("a store without orders says so", async ({ page, request }) => {
+    await change<Schema<"OrderList">>(page, "**/api/v1/store/orders", () => ({ orders: [] }));
+    await openBoard(page, request);
+    await expect(list(page).getByText("No orders yet.")).toBeVisible();
+    await page.getByRole("link", { name: "Done 0" }).click();
+    await expect(list(page).getByText("Nothing finished yet.")).toBeVisible();
+  });
+});
+
 test.describe("on every screen", () => {
+  for (const width of [320, 768, 1440]) {
+    test(`the pages of the store lead to each other at ${width}`, async ({ page, request }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await openBoard(page, request, 1005);
+      const pages = page.getByRole("navigation", { name: "Store" }).getByRole("link");
+      const here = page.getByRole("navigation", { name: "Store" }).locator("[aria-current=page]");
+      await expect(pages).toHaveText(["Orders", "Shop", "Rules"]);
+      await expect(here).toHaveText("Orders");
+      for (const [name, title] of [
+        ["Shop", "Place a cash-on-delivery order and watch it wait."],
+        ["Rules", "Rules"],
+        ["Orders", "Orders"],
+      ] as const) {
+        await pages.filter({ hasText: name }).click();
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+        await expect(here).toHaveText(name);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      expect(await smallTargets(page)).toEqual([]);
+    });
+  }
+
   test("the whole loop works from the keyboard", async ({ page, request }) => {
     await openBoard(page, request);
     const press = async (name: string | RegExp, key = "Enter") => {
@@ -249,6 +349,7 @@ test.describe("on every screen", () => {
       }
       throw new Error(`Tab never reached ${name}.`);
     };
+    await expect(list(page).getByRole("link", { name: /Ritu/ })).toBeVisible();
     await press(/A-line midi dress.*Ritu/);
     await expect(page.getByRole("heading", { name: "A-line midi dress in Cobalt" })).toBeFocused();
     await press("Prepare the message");
