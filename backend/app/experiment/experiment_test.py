@@ -180,7 +180,7 @@ def test_there_is_no_study_without_six_garments_in_their_right_colour(api, shelf
     assert not is_open()
     shelf.change("catalog.json", lambda book: book.update(experiment_variants=EIGHT[:6]))
     assert is_open()
-    for verdict in ("shifted", "unmeasured"):
+    for verdict in ("shifted", "shortened", "unmeasured"):
         shelf.record(EIGHT[2], verdict=verdict)
         assert not is_open()
     shelf.record(EIGHT[2])

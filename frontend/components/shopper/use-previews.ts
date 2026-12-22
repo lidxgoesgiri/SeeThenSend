@@ -27,7 +27,7 @@ export function usePreviews(refresh: () => Promise<void>) {
       }));
       if (!isNew) return;
     } else if (status !== "deleted") {
-      const isReady = status === "ready" && verdict !== "shifted";
+      const isReady = status === "ready" && verdict !== "shifted" && verdict !== "shortened";
       const arrival = { variantId: variant_id, isReady, isWrapped: isReady && motionIsOn() };
       setArrivals((all) => [...without(all, variant_id), arrival]);
     }

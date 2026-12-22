@@ -259,7 +259,7 @@ def test_migrating_twice_changes_nothing(database):
     before = testdb.rows("SELECT version, applied_at FROM schema_migration")
     assert migrations.run(testdb.URL) == []
     assert testdb.rows("SELECT version, applied_at FROM schema_migration") == before
-    assert [r["version"] for r in before] == ["0001_init"]
+    assert [r["version"] for r in before] == ["0001_init", "0002_shortened"]
 
 
 def test_the_migrate_command_runs_by_itself(database):

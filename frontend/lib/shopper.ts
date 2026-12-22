@@ -1,5 +1,6 @@
 import type { Schema } from "./api/client";
 import { shopperStatus, type Status } from "./copy/orders";
+import { setAsideText } from "./copy/tryon";
 import { rupees, type Zone } from "./format";
 
 type ShopperOrder = Schema<"ShopperOrder">;
@@ -28,7 +29,7 @@ export function previewOf(
 ): Preview {
   if (!can_answer) return "none";
   if (isRunning(tryon)) return "making";
-  if (picture.note === "color_shifted") return "set-aside";
+  if (setAsideText(picture.note)) return "set-aside";
   if (picture.kind === "on_you") return live_tryon.available ? "change-photo" : "none";
   if (tryon?.status === "failed") return "failed";
   if (!live_tryon.available) return live_tryon.reason ? "unavailable" : "none";

@@ -55,6 +55,7 @@ class Colour(BaseModel):
     median_de00: float | None
     match: int
     shifted: int
+    shortened: int
     unmeasured: int
     threshold_de00: float
 

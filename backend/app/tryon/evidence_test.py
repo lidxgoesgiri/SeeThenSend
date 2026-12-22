@@ -19,7 +19,15 @@ def evidence(api) -> dict:
 def test_without_tryons_there_are_no_numbers(api, shelf):
     assert evidence(api) == {
         "latency": {"n": 0, "excluded": 0, "p50_ms": None, "p95_ms": None, "min_ms": None, "max_ms": None},
-        "colour": {"n": 0, "median_de00": None, "match": 0, "shifted": 0, "unmeasured": 0, "threshold_de00": 8.0},
+        "colour": {
+            "n": 0,
+            "median_de00": None,
+            "match": 0,
+            "shifted": 0,
+            "shortened": 0,
+            "unmeasured": 0,
+            "threshold_de00": 8.0,
+        },
         "outcomes": {"ready": 0, "failed": {}},
         "updated_at": None,
     }
@@ -32,7 +40,8 @@ def test_recorded_and_live_tryons_count_together_and_none_is_hidden(api, shelf, 
     shelf.record("tee-forest", latency_ms=23_000, drift_de00=14.2, verdict="shifted")
     shelf.record("dress-mustard", latency_ms=24_000, verdict="unmeasured")
     shelf.record("dress-cobalt", status="failed", error_code="engine-failed")
-    shelf.record("pullover-plum", latency_ms=25_000, drift_de00=4.0, earlier=[attempt(error_code="engine-failed")])
+    failed = attempt(error_code="engine-failed")
+    shelf.record("pullover-plum", latency_ms=25_000, drift_de00=4.0, verdict="shortened", earlier=[failed])
     replaced = attempt(status="ready", verdict="shifted", drift_de00=20.0, latency_ms=26_000, poll_gap_ms=2_500)
     shelf.record("pullover-sage", status="pending", earlier=[attempt(error_code="photo-rejected"), replaced])
     live = shopper.wait_for(shopper.add_photo().json()["tryon"], time)
@@ -51,8 +60,9 @@ def test_recorded_and_live_tryons_count_together_and_none_is_hidden(api, shelf, 
         "colour": {
             "n": 7,
             "median_de00": round(median([1.0, 2.0, 3.0, 14.2, 4.0, 20.0, live["drift_de00"]]), 2),
-            "match": 5,
+            "match": 5,  # the plum one kept its colour too
             "shifted": 2,
+            "shortened": 1,
             "unmeasured": 1,
             "threshold_de00": config.DRIFT_MAX_DE00,
         },

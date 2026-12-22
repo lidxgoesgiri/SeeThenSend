@@ -1,5 +1,5 @@
 import type { Schema } from "./api/client";
-import { COLOUR_ALARM, failureTitle, LIVE_REASON, liveReasonText, STILL_WORKS } from "./copy/tryon";
+import { failureTitle, LIVE_REASON, liveReasonText, setAsideText, STILL_WORKS } from "./copy/tryon";
 import { optionOf, previewOf } from "./shopper";
 
 type ShopperOrder = Schema<"ShopperOrder">;
@@ -40,8 +40,9 @@ const isSampleShown = ({ sample, picture }: ShopperOption, showing: Showing) =>
 
 export function pictureOf(option: ShopperOption, showing: Showing, setAside: Schema<"ImageRef"> | null): Picture {
   if (isSampleShown(option, showing) && option.sample) return option.sample;
-  if (showing === "anyway" && setAside && option.picture.note === "color_shifted") {
-    return { kind: "on_you", image: setAside, note: "color_shifted", recorded_at: null };
+  const { note } = option.picture;
+  if (showing === "anyway" && setAside && setAsideText(note)) {
+    return { kind: "on_you", image: setAside, note, recorded_at: null };
   }
   return option.picture;
 }
@@ -81,7 +82,7 @@ export function previewLine({ order, option, showing, ended, arrivals }: Preview
       return {
         ...NOTHING,
         button: available ? { does: "change-photo", text: "Use another photo" } : null,
-        news: COLOUR_ALARM,
+        news: setAsideText(option.picture.note) ?? "",
         link: showing === "anyway" ? { to: "best", text: "Hide it" } : { to: "anyway", text: "Show it anyway" },
       };
     case "failed": {

@@ -3,23 +3,30 @@ import { fullDate, type Zone } from "../format";
 
 type TryOnError = NonNullable<Schema<"TryOn">["error"]>;
 type LiveReason = NonNullable<Schema<"LiveReason">>;
+type Note = Schema<"Picture">["note"];
 
 export const AI_CAPTION = "AI-generated try-on. The real fit may differ.";
 
 const WHO = { on_you: null, on_model: "On a model", on_sample: "On an example shopper" } as const;
 
-const COLOUR_NOTE = {
+const NOTE = {
   color_shifted: "The colour in this picture is wrong.",
+  sleeves_shortened: "The sleeves in this picture are too short.",
   color_unchecked: "We couldn't check the colour in this picture.",
-} satisfies Record<NonNullable<Schema<"Picture">["note"]>, string>;
+} satisfies Record<NonNullable<Note>, string>;
 
-/** Stands next to the model's picture, which takes the place of the one in the wrong colour. */
-export const COLOUR_ALARM = "Your preview came out in the wrong colour, so we're not using it.";
+const ALARM = {
+  color_shifted: "Your preview came out in the wrong colour, so we're not using it.",
+  sleeves_shortened: "Your preview came out with sleeves that are too short, so we're not using it.",
+} satisfies Partial<Record<NonNullable<Note>, string>>;
+
+/** Why the shopper's own picture was set aside for another one. Stands next to that one. */
+export const setAsideText = (note: Note) => (note === null || note === "color_unchecked" ? null : ALARM[note]);
 
 /** The caption every picture of a garment stands on. */
 export function pictureCaption({ kind, image, note, recorded_at }: Schema<"Picture">, zone: Zone = {}): string {
   if (kind === "garment") return image.ai_generated ? "AI-generated picture of the garment." : "Garment photo.";
-  if (kind === "on_you" && note) return `${AI_CAPTION} ${COLOUR_NOTE[note]}`;
+  if (kind === "on_you" && note) return `${AI_CAPTION} ${NOTE[note]}`;
   const who = WHO[kind];
   return who && recorded_at ? `${AI_CAPTION} ${who}, recorded ${fullDate(recorded_at, zone)}.` : AI_CAPTION;
 }

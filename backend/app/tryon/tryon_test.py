@@ -180,6 +180,20 @@ def test_a_picture_in_the_wrong_colour_is_not_the_one_we_show(shopper, clothsy, 
     assert (shown["kind"], shown["note"]) == ("on_model", "color_shifted")
 
 
+def test_a_picture_with_sleeves_that_are_too_short_is_not_the_one_we_show(store, clothsy, time, shelf):
+    shelf.record("pullover-plum")
+    plum, shopper = catalog.load().items["pullover-plum"].color_hex, store.shopper(store.place("pullover-plum"))
+    clothsy.result = images.jpeg(images.posed(plum, sleeves=0.5))
+    done = shopper.wait_for(shopper.add_photo(images.jpeg(images.posed("#F4F4F2", 0.35))).json()["tryon"], time)
+    assert (done["status"], done["verdict"]) == ("ready", "shortened")
+    assert done["drift_de00"] <= config.DRIFT_MAX_DE00
+    assert done["image"]
+    shown = option(shopper, "pullover-plum")["picture"]
+    assert (shown["kind"], shown["note"]) == ("on_model", "sleeves_shortened")
+    [metric] = testdb.rows("SELECT verdict FROM tryon_metric")
+    assert metric["verdict"] == "shortened"
+
+
 def test_a_failing_colour_check_never_loses_the_picture(shopper, time, monkeypatch):
     def broken(*_):
         raise ArithmeticError("no")

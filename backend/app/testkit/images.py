@@ -4,6 +4,7 @@
 
 import io
 import json
+from math import cos, radians, sin
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -57,6 +58,39 @@ def worn(who: Image.Image, color: str, shape: str = "kurta") -> Image.Image:
     im = who.copy()
     w, h = im.size
     ImageDraw.Draw(im).polygon(_outline(shape, (w * 0.1, h * 0.13, w * 0.9, h * 0.9)), fill=color)
+    return im
+
+
+def posed(
+    color: str,
+    sleeves: float = 1,
+    arms: tuple[int, int] = (5, 0),
+    skin: str = "#B98A68",
+    wall: str = "#DDE3E6",
+    stripes: str = "",
+) -> Image.Image:
+    """Someone in a pullover whose sleeves cover this share of the arm down to the wrist. `arms`: by how many degrees
+    the upper and the lower arm point outwards, 0 is straight down. `stripes`: the colour of planks on the wall."""
+    im = Image.new("RGB", SIZE, wall)
+    draw = ImageDraw.Draw(im)
+    for x in range(0, SIZE[0], 60) if stripes else ():
+        draw.rectangle((x, 0, x + 20, SIZE[1]), fill=stripes)
+    draw.ellipse((375, 60, 525, 240), fill=skin)
+    draw.rectangle((420, 220, 480, 290), fill=skin)
+    draw.rectangle((350, 560, 550, 1130), fill="#2B2B2E")
+    draw.polygon([(410, 270), (490, 270), (560, 295), (550, 590), (350, 590), (340, 295)], fill=color)
+    for side in (-1, 1):
+
+        def line(length: float, fill: str, width: int, side: int = side) -> None:
+            x, y, points = 450 + side * 105, 320, []
+            for angle, part in ((arms[0], min(length, 145)), (arms[1], length - 145)):
+                points.append((x, y))
+                if part > 0:
+                    x, y = x + side * part * sin(radians(angle)), y + part * cos(radians(angle))
+            draw.line([*points, (x, y)], fill=fill, width=width, joint="curve")
+
+        line(365, skin, 38)  # with the hand
+        line(290 * sleeves, color, 48)
     return im
 
 

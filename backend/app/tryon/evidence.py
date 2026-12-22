@@ -1,4 +1,4 @@
-"""How long real try-ons took and how well they kept the colour: the recorded ones and those of shoppers, together.
+"""How long real try-ons took and how close they came to the garment: the recorded ones and those of shoppers, together.
 
 A stand-in never counts, and neither does a number that nobody can check: below five samples there is no percentile."""
 
@@ -42,8 +42,9 @@ def evidence() -> TryOnEvidence:
         colour=Colour(
             n=len(drifts),
             median_de00=None if median is None else round(median, 2),
-            match=verdicts["match"],
+            match=verdicts["match"] + verdicts["shortened"],
             shifted=verdicts["shifted"],
+            shortened=verdicts["shortened"],
             unmeasured=verdicts["unmeasured"],
             threshold_de00=config.DRIFT_MAX_DE00,
         ),

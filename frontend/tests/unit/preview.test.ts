@@ -60,13 +60,16 @@ describe("the line under the picture", () => {
     expect(details("unmeasured")).toBe("Made in 22 s.");
   });
 
-  test("a preview in the wrong colour is explained and can be shown and hidden again", () => {
-    const shifted = line(look("shifted"), { arrivals: [ready("pullover-plum")] });
-    expect(shifted.news).toBe("Your preview came out in the wrong colour, so we're not using it.");
-    expect(shifted.isOnlySpoken).toBe(false);
-    expect(shifted.button).toEqual({ does: "change-photo", text: "Use another photo" });
-    expect(shifted.link).toEqual({ to: "anyway", text: "Show it anyway" });
-    expect(line(look("shifted"), { showing: "anyway" }).link).toEqual({ to: "best", text: "Hide it" });
+  test.each([
+    ["shifted", "Your preview came out in the wrong colour, so we're not using it."],
+    ["shortened", "Your preview came out with sleeves that are too short, so we're not using it."],
+  ])("a preview that came out %s is explained and can be shown and hidden again", (state, news) => {
+    const wrong = line(look(state), { arrivals: [ready("pullover-plum")] });
+    expect(wrong.news).toBe(news);
+    expect(wrong.isOnlySpoken).toBe(false);
+    expect(wrong.button).toEqual({ does: "change-photo", text: "Use another photo" });
+    expect(wrong.link).toEqual({ to: "anyway", text: "Show it anyway" });
+    expect(line(look(state), { showing: "anyway" }).link).toEqual({ to: "best", text: "Hide it" });
   });
 
   test.each([
@@ -145,12 +148,15 @@ describe("the picture", () => {
     expect(pictureOf({ ...model, sample: null }, "sample", null)).toBe(model.picture);
   });
 
-  test("is the one in the wrong colour only when asked for, and it stays marked", () => {
-    const { option } = look("shifted");
+  test.each([
+    ["shifted", "color_shifted"],
+    ["shortened", "sleeves_shortened"],
+  ])("is the one that came out %s only when asked for, and it stays marked", (state, note) => {
+    const { option } = look(state);
     const image = own.picture.image;
     expect(pictureOf(option, "best", image)).toBe(option.picture);
     expect(pictureOf(option, "anyway", null)).toBe(option.picture);
-    expect(pictureOf(option, "anyway", image)).toEqual({ kind: "on_you", image, note: "color_shifted", recorded_at: null });
+    expect(pictureOf(option, "anyway", image)).toEqual({ kind: "on_you", image, note, recorded_at: null });
     expect(pictureOf(model, "anyway", image)).toBe(model.picture);
   });
 });

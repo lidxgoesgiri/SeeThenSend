@@ -4,7 +4,7 @@ import { colour, failures, measures, speed, study } from "@/lib/evidence";
 
 const evidence: Schema<"TryOnEvidence"> = {
   latency: { n: 34, excluded: 1, p50_ms: 21_400, p95_ms: 38_000, min_ms: 11_600, max_ms: 61_000 },
-  colour: { n: 32, median_de00: 3.1, match: 30, shifted: 2, unmeasured: 1, threshold_de00: 8 },
+  colour: { n: 32, median_de00: 3.1, match: 30, shifted: 2, shortened: 1, unmeasured: 1, threshold_de00: 8 },
   outcomes: { ready: 32, failed: { "engine-failed": 1, "photo-rejected": 1 } },
   updated_at: "2026-12-22T10:00:00Z",
 };
@@ -30,7 +30,7 @@ test("a bar is as long as its share: of the slowest, or of all runs", () => {
 test("too few runs are not a number", () => {
   const few = {
     latency: { n: 4, excluded: 0, p50_ms: null, p95_ms: null, min_ms: 12_000, max_ms: 30_000 },
-    colour: { ...evidence.colour, n: 4, match: 4, shifted: 0 },
+    colour: { ...evidence.colour, n: 4, match: 4, shifted: 0, shortened: 0 },
     outcomes: { ready: 4, failed: {} },
   };
   expect(rows(few).map(([, value]) => value)).toEqual([null, null, null, null, null]);
@@ -45,7 +45,7 @@ test("nothing is claimed before the server has answered", () => {
 const values = ({ rows }: { rows: { name: string; value: unknown }[] }) => rows.map(({ name, value }) => [name, value]);
 const nothing: Schema<"TryOnEvidence"> = {
   latency: { n: 0, excluded: 0, p50_ms: null, p95_ms: null, min_ms: null, max_ms: null },
-  colour: { n: 0, median_de00: null, match: 0, shifted: 0, unmeasured: 0, threshold_de00: 8 },
+  colour: { n: 0, median_de00: null, match: 0, shifted: 0, shortened: 0, unmeasured: 0, threshold_de00: 8 },
   outcomes: { ready: 0, failed: {} },
   updated_at: null,
 };
@@ -79,6 +79,7 @@ test("how well the colour was kept", () => {
   expect(values(found)).toEqual([
     ["Kept the colour", "30"],
     ["Another colour", "2"],
+    ["Sleeves too short", "1"],
     ["Half differ by less than", "3.1\u00a0ΔE00"],
     ["Set aside above", "8.0\u00a0ΔE00"],
     ["Could not be measured", "1"],

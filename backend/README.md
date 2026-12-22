@@ -59,12 +59,12 @@ runs at `https://seethensend-api.vercel.app` and answers only the frontend. Its
    from the bytes, not from the file name. Only an upright JPEG of at most 1600 px without metadata is stored, so no
    location is kept.
 2. **The try-on moves one step at a time.** There is no worker process. Every time the shopper's page asks how far it is,
-   the server does the next step: send both pictures, start, ask, download, check the colour. A lease of 60 seconds keeps
+   the server does the next step: send both pictures, start, ask, download, check the result. A lease of 60 seconds keeps
    two requests from doing the same step, and no database connection waits while Clothsy works. A start that got no
    answer is repeated with the same idempotency key, so it cannot cost a second credit.
-3. **The colour is checked.** The garment in the result is compared with the product picture (CIEDE2000). When the colour
-   came out different, the shopper sees the garment on the model instead, because the picture on her would promise a
-   colour she will not get.
+3. **The result is checked** against the product picture: the colour of the garment (CIEDE2000) and the length of its
+   sleeves. When the colour came out different, or the sleeves clearly too short, the shopper sees the garment on the
+   model instead, because the picture on her would promise something she will not get.
 4. **The result is stored byte for byte**, with the metadata that marks it as made by AI. Above 4 MB it becomes a smaller
    JPEG with the same mark.
 5. **Everything is deleted** 24 hours after she answers (or after the upload, if that comes later), 7 days after the
@@ -91,8 +91,8 @@ curl -H "Authorization: Bearer dev-cron-secret" http://127.0.0.1:8000/api/v1/int
 ## The recorded try-ons
 
 The catalogue shows every colour on a model, and two products on an example shopper as well. These pictures are real
-try-ons that are made beforehand, with the same client and the same colour check as those of shoppers. One that is not
-made yet is left out of the catalogue.
+try-ons that are made beforehand, with the same client and the same checks as those of shoppers. One that is not made
+yet, or did not pass, is left out of the catalogue, and the product picture stands there alone.
 
 ```sh
 uv run --env-file .env python cmd/render_catalog.py                                 # what is missing, costs nothing
@@ -115,6 +115,11 @@ are counted, and so are recorded try-ons that were replaced by newer ones. The m
   showed that the answer that brings the picture takes 2.5 to 3.1 seconds by itself.
 - **Colour** is the difference between the product picture and the garment in the result (CIEDE2000). Up to 8.0 counts as
   the same colour.
+- **Sleeves** are too short when both arms are bare where the product picture has sleeve, for at least a quarter of the
+  garment's length. `shortened` counts these among the ones that kept their colour. Nothing is said when an arm is bent
+  or lifted, when the wall has the colour of skin, or when the photo ends at the hips. The limits in
+  [sleeves.py](app/tryon/sleeves.py) come from the twelve recorded try-ons, each changed in 20 ways (mirrored, darker,
+  cropped, tilted and so on), and from drawn people. Hem, fit and pattern are not measured.
 - Below five samples there is no percentile and no median.
 
 [`evidence/live-loop.json`](../evidence/live-loop.json) is one live try-on through the hosted site on 22 December 2026, from

@@ -14,7 +14,7 @@ from typing import Annotated, Literal
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
-from app.catalog.model import ImageRef, Picture, Render
+from app.catalog.model import SET_ASIDE, ImageRef, Picture, Render
 from app.platform import config
 
 FOLDER = Path(__file__).with_name("data")
@@ -184,7 +184,7 @@ def _item(p: _Product, v: _Variant, files: Mapping[str, File], renders: Mapping[
 
     def worn(person: Literal["model", "sample"]) -> Picture | None:
         render = renders.get(f"{v.id}--{person}")
-        if render is None or render.status != "ready" or render.verdict == "shifted":
+        if render is None or render.status != "ready" or render.verdict in SET_ASIDE:
             return None
         ref = image_ref(files[render.file or ""], f"AI-generated try-on: {_WEARING[person]} wearing the {words}", True)
         return Picture(

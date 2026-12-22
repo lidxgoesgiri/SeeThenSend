@@ -61,8 +61,8 @@ function TryOns({ evidence }: TryOnsProps) {
       </Part>
       <Part id="colour" name="Colour" finding={colours.finding} groups={[colours]} missing={FEW_RUNS}>
         <p>
-          How far the colour on the person is from the colour of the garment photo, as ΔE00: 0 is the same colour. Shape,
-          length and pattern are not measured.
+          How far the colour on the person is from the colour of the garment photo, as ΔE00: 0 is the same colour. Sleeves
+          count as too short when bare arm shows where the garment has sleeve. Fit, hem and pattern are not measured.
         </p>
       </Part>
       <Part id="failed" name="What failed" finding={results.finding} groups={[results]} missing={FEW_RUNS}>
