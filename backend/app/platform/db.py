@@ -50,8 +50,8 @@ def close() -> None:
 @contextmanager
 def tx(wait_s: float | None = None) -> Iterator[Connection]:
     with _open().connection(timeout=wait_s) as c:
-        # Not a connection option: the pooler refuses that startup parameter.
-        c.execute("SET LOCAL statement_timeout = '5s'")
+        # Not connection options: the pooler refuses that startup parameter.
+        c.execute("SET LOCAL statement_timeout = '5s'; SET LOCAL timezone = 'UTC'")
         yield c
 
 

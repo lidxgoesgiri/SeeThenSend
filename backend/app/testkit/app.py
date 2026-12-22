@@ -4,6 +4,7 @@ from functools import cache
 from urllib.parse import urlsplit
 from uuid import uuid4
 
+import httpx2
 from fastapi.testclient import TestClient
 
 from app.platform import config
@@ -13,8 +14,8 @@ API = "/api/v1"
 CODE = "code-for-testing"
 
 
-class Api(TestClient):
-    """`api.get("/health")` calls /api/v1/health. Use `fetch` for the ready-made paths in ImageRef.url."""
+class _Checked:
+    """`api.get("/health")` calls /api/v1/health. The ready-made paths in ImageRef.url work too."""
 
     def request(self, method, url, **kw):  # type: ignore[override]
         url = str(url)
@@ -27,10 +28,18 @@ class Api(TestClient):
         return Bearer(self, token)
 
 
+class Api(_Checked, TestClient):
+    """The app inside this process."""
+
+
+class Remote(_Checked, httpx2.Client):
+    """The app wherever it runs."""
+
+
 class Bearer:
     """The same client, speaking for one token."""
 
-    def __init__(self, api: Api, token: str):
+    def __init__(self, api: Api | Remote, token: str):
         self.api, self.token = api, token
 
     def _call(self, method: str, url: str, **kw):
@@ -53,8 +62,10 @@ class Bearer:
 class Store(Bearer):
     """The owner of a new demo store."""
 
-    def __init__(self, api: Api):
-        made = api.post("/workspaces").json()
+    def __init__(self, api: Api | Remote):
+        r = api.post("/workspaces")
+        assert r.status_code == 201, r.text
+        made = r.json()
         super().__init__(api, made["workspace_token"])
         self.orders = made["orders"]
 

@@ -157,5 +157,7 @@ class FakeClothsy:
 
     def _draw(self, tryon: dict) -> bytes:
         person, garment = (Image.open(io.BytesIO(self.images[tryon[k]])) for k in ("personImageId", "garmentImageId"))
-        cloth = "#{:02X}{:02X}{:02X}".format(*garment.getpixel((garment.width // 2, garment.height // 2)))
+        w, h = garment.size  # the middle on average, because a single pixel may lie in a fold
+        middle = garment.resize((1, 1), Image.Resampling.BOX, (w * 0.4, h * 0.4, w * 0.6, h * 0.6))
+        cloth = "#{:02X}{:02X}{:02X}".format(*middle.getpixel((0, 0)))
         return images.jpeg(images.worn(person, self.paint or cloth), xmp=XMP)

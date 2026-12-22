@@ -44,7 +44,8 @@ def _resolve(node: dict) -> dict:
 
 def check(method: str, path: str, response) -> None:
     for name, value in SECURITY_HEADERS.items():
-        assert response.headers.get(name) == value, f"{method} {path}: header {name} is missing"
+        what = f"{method} {path}: {response.status_code} without the header {name}"
+        assert response.headers.get(name) == value, f"{what}: {response.content[:200]}"
     assert response.headers.get("x-request-id"), f"{method} {path}: no request id"
     template = next((t for rx, t in _routes() if rx.match(path)), None)
     if template is None:

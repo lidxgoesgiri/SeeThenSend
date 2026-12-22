@@ -61,8 +61,12 @@ def test_a_recorded_tryon_says_when_it_was_made(shopper, shelf, time):
 
 
 def test_pictures_made_by_a_model_say_so(api, shelf):
+    def edit(book):
+        teal, maroon = book["products"][0]["variants"]
+        teal["garment_ai_generated"], maroon["garment_ai_generated"] = False, True
+
     shelf.record("kurta-teal")
-    shelf.change("catalog.json", lambda b: b["products"][0]["variants"][1].update(garment_ai_generated=True))
+    shelf.change("catalog.json", edit)
     teal, maroon = api.get("/catalog").json()["products"][0]["variants"]
     assert teal["garment"] == {**teal["garment"], "alt": "Festive cotton kurta in teal", "ai_generated": False}
     assert teal["on_model"]["image"]["alt"] == "AI-generated try-on: a model wearing the festive cotton kurta in teal"

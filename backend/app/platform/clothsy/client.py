@@ -46,12 +46,14 @@ class _Started(BaseModel):
 class _Status(BaseModel):
     status: Literal["pending", "success", "failed"]
     resultUrl: str | None = None
+    message: str | None = None
 
 
 @dataclass(frozen=True)
 class Status:
     state: Literal["pending", "success", "failed"]
     result_url: str | None = None
+    message: str | None = None  # why it failed, in Clothsy's words to the shop
 
 
 class Client:
@@ -76,7 +78,7 @@ class Client:
         found = self._call(_Status, "GET", f"/tryons/{quote(tryon_id, safe='')}", _STATUS)
         if found.status == "success" and not found.resultUrl:
             raise Temporary("finished without a picture")
-        return Status(found.status, found.resultUrl if found.status == "success" else None)
+        return Status(found.status, found.resultUrl if found.status == "success" else None, found.message)
 
     def download(self, url: str) -> bytes:
         """The finished picture. The address alone opens it, so it must never leave the server."""

@@ -33,7 +33,8 @@ _HEADERS = {
 
 
 def event(name: str, level: int = logging.INFO, **fields: Any) -> None:
-    """One JSON log line. Callers pass ids, codes and numbers only: never names, addresses, tokens or photos."""
+    """One JSON log line. Callers pass ids, codes, numbers and what Clothsy says about a failure: never names,
+    addresses, tokens or photos."""
     log.log(level, json.dumps({"event": name, **{k: v for k, v in fields.items() if v is not None}}, default=str))
 
 

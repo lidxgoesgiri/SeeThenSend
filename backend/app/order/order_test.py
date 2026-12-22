@@ -24,7 +24,7 @@ def rules(store, **changes) -> None:
 # --- placing orders -----------------------------------------------------------------------------------------------
 
 
-def test_a_cash_order_waits_and_shows_the_store_what_it_needs(store, time):
+def test_a_cash_order_waits_and_shows_the_store_what_it_needs(store, time, shelf):
     order = store.place("kurta-teal")
     assert (order["status"], order["number"], order["total_inr"]) == ("on_hold", 1007, 1299)
     assert order["product"] == {"id": "kurta", "title": "Festive cotton kurta"}
