@@ -1,5 +1,6 @@
 """The real backend for the browser tests: an empty database of its own, drawn try-ons instead of paid ones, and a shelf
-where every recorded try-on exists. From backend/: `uv run python ../frontend/tests/e2e/backend.py PORT`."""
+where every recorded try-on exists, which also opens the study.
+From backend/: `uv run python ../frontend/tests/e2e/backend.py PORT`."""
 
 import hashlib
 import json
@@ -24,6 +25,7 @@ PEOPLE = {"model": "#B98A68", "sample": "#7A5238"}
 
 def record_everything(folder: Path) -> None:
     shelf = Shelf(folder)
+    recorded = []
     for product in json.loads((folder / "catalog.json").read_text(encoding="utf-8"))["products"]:
         for variant in product["variants"]:
             for person, skin in PEOPLE.items():
@@ -31,6 +33,8 @@ def record_everything(folder: Path) -> None:
                 file = f"{variant['id']}-{person}.jpg"
                 (folder / "images" / file).write_bytes(picture)
                 shelf.record(variant["id"], person, file=file, sha256=hashlib.sha256(picture).hexdigest())
+            recorded.append(variant["id"])
+    shelf.change("catalog.json", lambda book: book.update(experiment_variants=recorded))
 
 
 if __name__ == "__main__":

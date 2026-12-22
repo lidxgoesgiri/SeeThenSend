@@ -1,5 +1,5 @@
 import type { Schema } from "../api/client";
-import { recordedOn, type Zone } from "../format";
+import { fullDate, type Zone } from "../format";
 
 type TryOnError = NonNullable<Schema<"TryOn">["error"]>;
 type LiveReason = NonNullable<Schema<"LiveReason">>;
@@ -21,7 +21,7 @@ export function pictureCaption({ kind, image, note, recorded_at }: Schema<"Pictu
   if (kind === "garment") return image.ai_generated ? "AI-generated picture of the garment." : "Garment photo.";
   if (kind === "on_you" && note) return `${AI_CAPTION} ${COLOUR_NOTE[note]}`;
   const who = WHO[kind];
-  return who && recorded_at ? `${AI_CAPTION} ${who}, recorded ${recordedOn(recorded_at, zone)}.` : AI_CAPTION;
+  return who && recorded_at ? `${AI_CAPTION} ${who}, recorded ${fullDate(recorded_at, zone)}.` : AI_CAPTION;
 }
 
 /** Why nobody can start a preview. */

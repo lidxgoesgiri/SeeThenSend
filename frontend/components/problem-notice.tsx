@@ -3,7 +3,7 @@ import type { ApiError } from "@/lib/api/client";
 import { problemText } from "@/lib/copy/problems";
 
 type ProblemProps = {
-  error: ApiError;
+  error: Pick<ApiError, "type" | "problem">;
   side: "store" | "shopper";
   /** What to do about it, when there is something. */
   children?: ReactNode;
