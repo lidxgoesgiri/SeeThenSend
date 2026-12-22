@@ -10,6 +10,8 @@ const heading = (page: Page) => page.getByRole("heading", { name: "Add your phot
 const tick = (page: Page) => page.getByRole("checkbox", { name: /^I am 18 or older/ });
 const picture = (page: Page) => page.locator("[data-slot=proof] img");
 const news = (page: Page) => page.locator("[data-slot=news]");
+const hasSoftSides = (page: Page) =>
+  picture(page).evaluate((image) => getComputedStyle(image.parentElement ?? image, "::after").backgroundImage.includes("gradient"));
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -101,6 +103,8 @@ test.describe("a preview on the shopper's own photo", () => {
   test("it is waited for politely, and the answer can be given all the while", async ({ page, request }) => {
     const questions = recordQuestions(page);
     await openShopper(page, request);
+    // The studio behind the model fades out beside the picture. What a shopper sent stays whole up to its edges.
+    expect(await hasSoftSides(page)).toBe(true);
     await addPhoto(page);
 
     await expect(news(page)).toHaveText("Making your preview.");
@@ -114,6 +118,7 @@ test.describe("a preview on the shopper's own photo", () => {
     await expect(news(page)).toHaveText("Your preview is ready.", { timeout: 15_000 });
     await expect(news(page)).toBeFocused();
     await expect(picture(page)).toHaveAttribute("alt", "AI-generated try-on: the A-line midi dress in cobalt on your photo");
+    expect(await hasSoftSides(page)).toBe(false);
     await expect(page.getByText(/^AI-generated try-on\. The real fit may differ\./)).toBeVisible();
     await expect(button(page, "Use another photo")).toBeVisible();
 

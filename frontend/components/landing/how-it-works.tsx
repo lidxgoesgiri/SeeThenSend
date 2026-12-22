@@ -3,7 +3,8 @@ import { Picture } from "@/components/proof/picture";
 import { ProofFrame } from "@/components/proof/proof-frame";
 import { labelOf } from "@/components/proof/label";
 import { AI_CAPTION } from "@/lib/copy/tryon";
-import { PLUM } from "@/lib/home";
+import { rupees } from "@/lib/format";
+import { SAMPLE, TEAL } from "@/lib/home";
 import { cn } from "@/lib/utils";
 
 const STEPS = [
@@ -34,10 +35,10 @@ export const HowItWorks = () => (
           >
             <div className="near absolute inset-0">
               <div className="absolute inset-0 grayscale">
-                <Picture image={{ ...PLUM, alt: "" }} loading="lazy" />
+                <Picture image={{ ...TEAL, alt: "" }} isOnModel loading="lazy" />
               </div>
               <div className="in-colour absolute inset-0 bg-photo">
-                <Picture image={PLUM} loading="lazy" />
+                <Picture image={TEAL} isOnModel loading="lazy" />
               </div>
             </div>
           </ProofFrame>
@@ -47,11 +48,11 @@ export const HowItWorks = () => (
           >
             <span className="tag inline-grid perspective-[700px]">
               <span className="turns inline-grid transform-3d *:backface-hidden *:[grid-area:1/1]">
-                <span className={labelOf("sent")}>Meera said send</span>
-                <span className={cn(labelOf("waiting"), "rotate-y-180")}>Waiting for Meera</span>
+                <span className={labelOf("sent")}>{SAMPLE.customer.name} said send</span>
+                <span className={cn(labelOf("waiting"), "rotate-y-180")}>Waiting for {SAMPLE.customer.name}</span>
               </span>
             </span>
-            <b>₹1,499</b>
+            <b>{rupees(SAMPLE.order.total_inr)}</b>
             <span className="seal absolute inset-0 flex items-center bg-ink px-4 font-bold text-paper">Released</span>
           </div>
           <p className="py-2 text-small text-caption">{AI_CAPTION}</p>

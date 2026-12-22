@@ -250,7 +250,7 @@ function ReadOrder({ order, error, token, placement, isOpenedHere, reload, repla
         />
       );
     }
-    return <GarmentWipe image={best.image} onStale={best === option.picture ? reload : rereadEnded} />;
+    return <GarmentWipe picture={best} onStale={best === option.picture ? reload : rereadEnded} />;
   }
 
   return (
@@ -317,7 +317,7 @@ function ReadOrder({ order, error, token, placement, isOpenedHere, reload, repla
                 <div>
                   <Title className="text-screen">{order.first_name}, shall we send it?</Title>
                   <p>
-                    {garment} · {atTheDoor}
+                    {garment} · <span className="whitespace-nowrap">{atTheDoor}</span>
                   </p>
                 </div>
                 {order.options.length > 1 && (
