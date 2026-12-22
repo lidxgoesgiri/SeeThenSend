@@ -29,7 +29,8 @@ runs formatting, lint, the security linter, the contract linter (`npm ci` in `..
 a real Postgres (`TEST_DATABASE_URL`, default `sts_test` above), no network and no real time. They run in four processes,
 and each makes its own database next to that one (`sts_test_gw0` and so on).
 
-With `--release` it also fails while a picture of the catalogue is a placeholder. At the moment they all are.
+With `--release` it also fails while a picture of the catalogue is a placeholder, or while there are too few recorded
+try-ons to say how long one takes. At the moment the photo of the example shopper is still a placeholder.
 
 ## Deploy it
 
@@ -89,8 +90,8 @@ curl -H "Authorization: Bearer dev-cron-secret" http://127.0.0.1:8000/api/v1/int
 ## The recorded try-ons
 
 The catalogue shows every colour on a model, and two products on an example shopper as well. These pictures are real
-try-ons that are made beforehand, with the same client and the same colour check as those of shoppers. None has been made
-yet, and until then the catalogue shows the garment alone.
+try-ons that are made beforehand, with the same client and the same colour check as those of shoppers. Those on the model
+are made. Those on the example shopper are still to come, and until then the catalogue leaves them out.
 
 ```sh
 uv run --env-file .env python cmd/render_catalog.py                                 # what is missing, costs nothing
@@ -106,9 +107,11 @@ with `--retry`.
 `GET /api/v1/evidence/tryons` puts the recorded try-ons of the catalogue and the live ones of shoppers together. Failures
 are counted, and so are recorded try-ons that were replaced by newer ones. The mock engine is not.
 
-- **Time** runs from the request to the moment the checked result is stored. It includes the pause between two questions
-  to Clothsy, so the real time is a little shorter, never longer. When that pause was above 5 seconds and above 10% of the
-  whole time, the try-on is counted as `excluded` instead.
+- **Time** runs from the request to the moment the checked result is stored. It includes the last pause between two
+  questions to Clothsy and the wait for the second answer, so the real time can be shorter by that much, never longer.
+  When the two took more than 7.5 seconds (a pause of 2.5 and the longest answer that we wait for, 5) and more than 10% of
+  the whole time, the try-on is counted as `excluded` instead. The limit was 5 seconds until the first recorded try-ons
+  showed that the answer that brings the picture takes 2.5 to 3.1 seconds by itself.
 - **Colour** is the difference between the product picture and the garment in the result (CIEDE2000). Up to 8.0 counts as
   the same colour.
 - Below five samples there is no percentile and no median.

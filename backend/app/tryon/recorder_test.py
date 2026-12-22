@@ -104,6 +104,13 @@ def test_the_time_of_a_try_on_that_was_left_alone_is_not_used(record, clothsy, t
     assert (latency["n"], latency["excluded"]) == (0, 1)
 
 
+def test_the_time_of_a_try_on_is_used_although_clothsy_answers_slowly(record, clothsy, time, api):
+    clothsy.next("status", clothsy.received, lambda: time.forward(seconds=5) and None)  # the client waits no longer
+    record(only=1)
+    latency = evidence(api)["latency"]
+    assert (latency["n"], latency["excluded"]) == (1, 0)
+
+
 def test_no_more_credits_are_spent_than_allowed(record, clothsy, shelf):
     record(max_credits=2)
     assert clothsy.count("start") == 2
