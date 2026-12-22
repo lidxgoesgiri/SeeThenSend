@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { labelOf } from "@/components/proof/status-tag";
+import { labelOf } from "@/components/proof/label";
 import type { Status } from "@/lib/copy/orders";
 import { dropStamp } from "@/lib/motion/stamp";
 import { cn } from "@/lib/utils";

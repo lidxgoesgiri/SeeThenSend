@@ -3,7 +3,7 @@
 import { useId, useLayoutEffect, useRef, type Ref } from "react";
 import { Loading } from "@/components/loading";
 import { Picture } from "@/components/proof/picture";
-import { labelOf } from "@/components/proof/status-tag";
+import { labelOf } from "@/components/proof/label";
 import type { Schema } from "@/lib/api/client";
 import { firstName, storeStatus } from "@/lib/copy/orders";
 import { summaryText } from "@/lib/copy/summary";

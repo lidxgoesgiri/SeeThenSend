@@ -5,7 +5,7 @@ import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type For
 import { useSWRConfig } from "swr";
 import { Loading } from "@/components/loading";
 import { ProblemNotice } from "@/components/problem-notice";
-import { labelOf } from "@/components/proof/status-tag";
+import { labelOf } from "@/components/proof/label";
 import { Button } from "@/components/ui/button";
 import { api, type Schema } from "@/lib/api/client";
 import { NO_ANSWER, waitsWith, waitText } from "@/lib/copy/rules";
