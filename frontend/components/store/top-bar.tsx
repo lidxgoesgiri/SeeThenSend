@@ -20,8 +20,10 @@ export function TopBar() {
     <header className="border-b border-hairline bg-paper">
       <div className="mx-auto flex max-w-400 flex-wrap items-center gap-x-7 px-4 lg:px-6">
         <div className="flex h-14 items-center gap-2.5 whitespace-nowrap">
+          {/* Loaded ahead, the start page would bring its large picture along. */}
           <Link
             href="/"
+            prefetch={false}
             aria-label="SeeThenSend, the start page"
             className="-mx-3 flex h-11 items-center gap-2 px-3 font-bold no-underline"
           >

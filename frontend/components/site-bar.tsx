@@ -20,7 +20,8 @@ export function SiteBar({ sections }: SiteBarProps) {
         isAway && "-translate-y-full",
       )}
     >
-      <Link href="/" className="inline-flex min-h-11 items-center no-underline">
+      {/* Loaded ahead, the start page would bring its large picture along. */}
+      <Link href="/" prefetch={false} className="inline-flex min-h-11 items-center no-underline">
         <Brand className="max-[359px]:text-[1.125rem]" />
       </Link>
       <nav aria-label="On this page" className="flex gap-x-6 max-lg:hidden xl:ml-4 xl:gap-x-8">
