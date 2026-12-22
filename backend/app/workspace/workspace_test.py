@@ -47,15 +47,25 @@ def test_the_expiry_is_not_written_on_every_request(store, time):
     assert testdb.one("SELECT expires_at FROM workspace")["expires_at"] > before
 
 
-def test_a_full_server_drops_the_workspace_that_would_expire_first(api, time, monkeypatch):
+def test_a_full_server_drops_a_store_that_nobody_came_back_to(api, time, monkeypatch):
     monkeypatch.setattr(config, "MAX_WORKSPACES", 3)
-    tokens = []
-    for _ in range(3):
-        tokens.append(api.post("/workspaces").json()["workspace_token"])
+
+    def new() -> str:
         time.forward(hours=2)
-    assert api.as_(tokens[0]).get("/store/settings").status_code == 200  # used again, so no longer the oldest
-    assert api.post("/workspaces").status_code == 201
-    assert [api.as_(t).get("/store/settings").status_code for t in tokens] == [200, 401, 200]
+        return api.post("/workspaces").json()["workspace_token"]
+
+    def works(token: str) -> bool:
+        return api.as_(token).get("/store/settings").status_code == 200
+
+    used = new()
+    time.forward(hours=1)
+    assert works(used)
+    older, newer = new(), new()  # both were touched later than the first store, but only by being made
+    latest = new()
+    time.forward(hours=1)
+    assert [works(older), works(newer), works(latest)] == [False, True, True]
+    new()  # now everyone has come back, so the one that was not used for the longest time goes
+    assert [works(used), works(newer), works(latest)] == [False, True, True]
     assert testdb.one("SELECT count(*) AS n FROM workspace")["n"] == 3
 
 
