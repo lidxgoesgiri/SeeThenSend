@@ -40,7 +40,7 @@ export function storeStatus({ attention, resolution, message_sent_at, customer }
     } satisfies Record<Resolution, string>;
     return { look: FINAL_LOOK[resolution], text: text[resolution] };
   }
-  if (!message_sent_at) return { look: "turn", text: "Send the message" };
+  if (!message_sent_at) return { look: "turn", text: "Message not sent" };
   const text = { address: "Address to check", no_answer: "No answer yet", none: `Waiting for ${name}` };
   return { look: attention === "none" ? "waiting" : "turn", text: text[attention] };
 }

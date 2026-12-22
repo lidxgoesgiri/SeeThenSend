@@ -11,16 +11,22 @@ import { useBefore } from "@/lib/motion/use-before";
 type Event = Schema<"OrderEvent">;
 type EventLogProps = {
   events: Event[];
-  order: Pick<Schema<"Order">, "customer" | "hold_until">;
+  order: Pick<Schema<"Order">, "customer" | "hold_until" | "resolution">;
   now: Date;
 };
 
 /** Every change of an order leaves a line here. Nothing in it is ever taken back. */
-export function EventLog({ events, order: { customer, hold_until }, now }: EventLogProps) {
+export function EventLog({ events, order: { customer, hold_until, resolution }, now }: EventLogProps) {
   const [before] = useBefore(events.length, Object.is);
   const first = before ?? events.length;
   // A prepared message is still on its way up when its line is written.
   const pause = events[first]?.type === "message_sent" ? 240 : 120;
+  const about = {
+    firstName: firstName(customer.name),
+    holdUntil: hold_until,
+    now,
+    wasHeld: resolution !== "not_held",
+  };
   return (
     <ol aria-label="What happened" className="grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-3 [--gap:6px] short:[--gap:2px]">
       {events.map((event, i) => (
@@ -28,7 +34,7 @@ export function EventLog({ events, order: { customer, hold_until }, now }: Event
           key={i}
           at={event.at}
           time={clock(event.at, now)}
-          text={eventText(event, { firstName: firstName(customer.name), holdUntil: hold_until, now })}
+          text={eventText(event, about)}
           delay={i < first ? null : pause + (i - first) * 80}
         />
       ))}

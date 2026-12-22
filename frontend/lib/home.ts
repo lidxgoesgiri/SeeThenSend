@@ -2,16 +2,20 @@ import type { Schema } from "./api/client";
 
 /** What the home page shows without asking the server. Tests hold it against the catalogue and the demo store.
  *  scripts/home-pictures.mjs makes the files. */
-const picture = (name: string, alt: string): Schema<"ImageRef"> => ({
+const picture = (name: string, alt: string, [width, height]: [number, number]): Schema<"ImageRef"> => ({
   url: `/hero/${name}.jpg`,
-  width: 720,
-  height: 960,
+  width,
+  height,
   alt,
   ai_generated: true,
 });
 
-const worn = (id: string, garment: string) =>
-  picture(`${id}-worn`, `AI-generated try-on: a model wearing the ${garment}`);
+/** Short garments are seen from closer up. */
+const LONG: [number, number] = [900, 1020];
+const SHORT: [number, number] = [1080, 918];
+
+const worn = (id: string, garment: string, size = LONG) =>
+  picture(`${id}-worn`, `AI-generated try-on: a model wearing the ${garment}`, size);
 
 const onModel = (image: Schema<"ImageRef">): Schema<"Picture"> => ({
   kind: "on_model",
@@ -20,20 +24,20 @@ const onModel = (image: Schema<"ImageRef">): Schema<"Picture"> => ({
   recorded_at: null,
 });
 
-const garment = (id: string, title: string, colour: string, price: string) => ({
+const garment = (id: string, title: string, colour: string, price: string, size = LONG) => ({
   id,
   title,
   colour,
   price,
-  photo: picture(id, `AI-generated picture: ${title.toLowerCase()} in ${colour.toLowerCase()}`),
-  worn: worn(id, `${title.toLowerCase()} in ${colour.toLowerCase()}`),
+  photo: picture(id, `AI-generated picture: ${title.toLowerCase()} in ${colour.toLowerCase()}`, [720, 960]),
+  worn: worn(id, `${title.toLowerCase()} in ${colour.toLowerCase()}`, size),
 });
 
 /** The three that are laid out as a shop photo and turn into the garment being worn. */
 export const GARMENTS = [
-  garment("tee-rust", "Everyday crew tee", "Rust", "₹599"),
+  garment("tee-rust", "Everyday crew tee", "Rust", "₹599", SHORT),
   garment("dress-cobalt", "A-line midi dress", "Cobalt", "₹1,799"),
-  garment("pullover-sage", "Relaxed knit pullover", "Sage", "₹1,499"),
+  garment("pullover-sage", "Relaxed knit pullover", "Sage", "₹1,499", SHORT),
 ];
 
 export const TEAL = worn("kurta-teal", "festive cotton kurta in teal");
@@ -65,11 +69,11 @@ export const SAMPLE = {
     payment_method: "cod",
     total_inr: 1299,
     hold_until: "2026-12-23T04:10:00Z",
-    ordered_variant_id: "kurta-teal",
-    current_variant_id: "kurta-teal",
+    ordered_variant_id: "kurta-maroon",
+    current_variant_id: "kurta-maroon",
     options: [
-      colour("kurta-teal", "Teal", "#1F6F78", TEAL),
       colour("kurta-maroon", "Maroon", "#7A1F2B", MAROON),
+      colour("kurta-teal", "Teal", "#1F6F78", TEAL),
     ],
   } satisfies Partial<Schema<"ShopperOrder">>,
 };

@@ -13,7 +13,7 @@ import { Button, TextButton } from "@/components/ui/button";
 import { storeStatus } from "@/lib/copy/orders";
 import { pictureCaption } from "@/lib/copy/tryon";
 import { rupees } from "@/lib/format";
-import { MAROON, SAMPLE } from "@/lib/home";
+import { SAMPLE, TEAL } from "@/lib/home";
 import { load } from "@/lib/picture";
 import { optionOf, receipt, tape } from "@/lib/shopper";
 import { cn } from "@/lib/utils";
@@ -32,7 +32,7 @@ export function HeroLoop() {
   const packed = answer === "shopper_send" ? chosen : optionOf(order, asked.ordered_variant_id);
 
   // Fetched before anybody asks for it, so that the change shows at once.
-  useEffect(() => void load(MAROON.url).catch(() => {}), []);
+  useEffect(() => void load(TEAL.url).catch(() => {}), []);
 
   if (!chosen || !packed) return null;
   // Both sides of the answer are always there, one on the other, so the page keeps its height.
@@ -75,8 +75,9 @@ export function HeroLoop() {
                     {order.first_name}, shall we send it?
                   </h2>
                   <p>
-                    {title} in {chosen.color_name} ·{" "}
-                    <span className="whitespace-nowrap">{rupees(order.total_inr)} at the door</span>
+                    {title} in {chosen.color_name}
+                    <br />
+                    {rupees(order.total_inr)} at the door
                   </p>
                 </div>
                 <ColourChoice
@@ -110,10 +111,10 @@ export function HeroLoop() {
           <p className="bg-paper px-4 pb-3 text-small text-caption">Recorded pictures. Nothing is sent.</p>
         </div>
       </section>
-      <div data-slot="sample-order" className="order-row @container md:self-start">
+      <div data-slot="sample-order" className="order-row @container max-w-184 md:self-start">
         <div className="grid grid-cols-[3.75rem_1fr] items-center gap-x-4 gap-y-2 bg-paper p-3 pr-4 @min-[30rem]:grid-cols-[5.25rem_1fr_auto]">
           <ProofFrame className="row-span-2 aspect-3/4 self-start @min-[30rem]:row-span-1">
-            <Picture image={packed.picture.image} />
+            <Picture image={packed.picture.image} kind={packed.picture.kind} />
           </ProofFrame>
           <div>
             <p className="font-bold">

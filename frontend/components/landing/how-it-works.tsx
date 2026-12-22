@@ -4,7 +4,7 @@ import { ProofFrame } from "@/components/proof/proof-frame";
 import { labelOf } from "@/components/proof/label";
 import { AI_CAPTION } from "@/lib/copy/tryon";
 import { rupees } from "@/lib/format";
-import { SAMPLE, TEAL } from "@/lib/home";
+import { MAROON, SAMPLE } from "@/lib/home";
 import { cn } from "@/lib/utils";
 
 const STEPS = [
@@ -14,7 +14,7 @@ const STEPS = [
   },
   {
     title: "The shopper sees it on",
-    text: "They open one link and see the garment worn, on a model or on their own photo.",
+    text: "They open one link and see the garment worn, on a model or on their own photo. Every try-on is made with the Clothsy AI API.",
   },
   { title: "They answer", text: "Send it, change the colour or cancel. One tap, no account." },
   { title: "Then the parcel leaves", text: "The store sees the answer and the parcel is released." },
@@ -23,11 +23,12 @@ const STEPS = [
 /** The steps scroll by, and the one picture next to them changes with each. */
 export const HowItWorks = () => (
   <section id="how" className="how px-(--side) py-(--section)">
-    <h2 data-enter="" className="text-section">
+    <h2 data-enter="" className="relative z-3 text-section">
       How it works
     </h2>
     <div className="mt-9 grid items-start gap-x-[clamp(28px,4.4vw,64px)] md:mt-16 md:grid-cols-2">
-      <div className="sticky top-3 z-2 bg-ground md:top-[12vh] md:col-start-2">
+      {/* It leaves room for the bar, which comes back whenever the visitor scrolls up. */}
+      <div className="sticky top-18 z-2 bg-ground before:absolute before:inset-x-0 before:bottom-full before:h-18 before:bg-ground md:top-[12vh] md:col-start-2 md:before:hidden">
         <div className="card">
           <ProofFrame
             edge="settled"
@@ -35,10 +36,10 @@ export const HowItWorks = () => (
           >
             <div className="near absolute inset-0">
               <div className="absolute inset-0 grayscale">
-                <Picture image={{ ...TEAL, alt: "" }} isOnModel loading="lazy" />
+                <Picture image={{ ...MAROON, alt: "" }} kind="on_model" loading="lazy" />
               </div>
               <div className="in-colour absolute inset-0 bg-photo">
-                <Picture image={TEAL} isOnModel loading="lazy" />
+                <Picture image={MAROON} kind="on_model" loading="lazy" />
               </div>
             </div>
           </ProofFrame>

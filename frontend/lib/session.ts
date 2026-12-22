@@ -37,3 +37,6 @@ export function tokenStore(name: "workspace" | "study") {
     },
   };
 }
+
+/** Where this device keeps the key of its demo store. */
+export const storeKey = tokenStore("workspace");

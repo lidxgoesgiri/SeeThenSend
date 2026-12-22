@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { Schema } from "../../lib/api/client";
-import { answerWithSampleData, barriers, expect, movesOf, openShopper, recordMoves, sidewaysOverflow, test } from "./app";
+import { answerWithSampleData, barriers, expect, groundOf, movesOf, openShopper, recordMoves, sidewaysOverflow, test } from "./app";
 import { recordUploads, takePhoto } from "./camera";
 
 type TryOn = Schema<"TryOn">;
@@ -8,10 +8,8 @@ type TryOn = Schema<"TryOn">;
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
 const heading = (page: Page) => page.getByRole("heading", { name: "Add your photo" });
 const tick = (page: Page) => page.getByRole("checkbox", { name: /^I am 18 or older/ });
-const picture = (page: Page) => page.locator("[data-slot=proof] img");
+const picture = (page: Page) => page.locator("[data-slot=proof] img:visible");
 const news = (page: Page) => page.locator("[data-slot=news]");
-const hasSoftSides = (page: Page) =>
-  picture(page).evaluate((image) => getComputedStyle(image.parentElement ?? image, "::after").backgroundImage.includes("gradient"));
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -103,8 +101,7 @@ test.describe("a preview on the shopper's own photo", () => {
   test("it is waited for politely, and the answer can be given all the while", async ({ page, request }) => {
     const questions = recordQuestions(page);
     await openShopper(page, request);
-    // The studio behind the model fades out beside the picture. What a shopper sent stays whole up to its edges.
-    expect(await hasSoftSides(page)).toBe(true);
+    expect(await groundOf(picture(page))).toBe("studio");
     await addPhoto(page);
 
     await expect(news(page)).toHaveText("Making your preview.");
@@ -118,15 +115,17 @@ test.describe("a preview on the shopper's own photo", () => {
     await expect(news(page)).toHaveText("Your preview is ready.", { timeout: 15_000 });
     await expect(news(page)).toBeFocused();
     await expect(picture(page)).toHaveAttribute("alt", "AI-generated try-on: the A-line midi dress in cobalt on your photo");
-    expect(await hasSoftSides(page)).toBe(false);
+    expect(await groundOf(picture(page)), "nobody knows the wall behind a shopper").toBe("neither");
     await expect(page.getByText(/^AI-generated try-on\. The real fit may differ\./)).toBeVisible();
+    await expect(page.getByText(/Made in \d+ s\./)).toBeVisible();
     await expect(button(page, "Use another photo")).toBeVisible();
 
     expect(questions.length).toBeGreaterThan(0);
     expect(questions.at(-1)?.answer.poll_after_ms).toBeNull();
     questions.slice(1).forEach(({ asked }, i) => {
-      const before = questions[i];
-      expect(asked - (before?.answered ?? 0)).toBeGreaterThanOrEqual((before?.answer.poll_after_ms ?? 0) - 50);
+      const { answered, answer } = questions[i]!;
+      // Once it is over there is no wait to keep to.
+      if (answer.poll_after_ms !== null) expect(asked - answered).toBeGreaterThanOrEqual(answer.poll_after_ms - 50);
     });
     const asked = questions.length;
     await page.waitForTimeout(3000);

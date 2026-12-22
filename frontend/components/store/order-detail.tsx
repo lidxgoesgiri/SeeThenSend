@@ -14,7 +14,7 @@ import { clock, deadline, rupees } from "@/lib/format";
 import { phoneShows, shopperToken, stateOf } from "@/lib/store";
 import { useCommand } from "@/lib/use-command";
 import { useNow } from "@/lib/use-now";
-import { cn } from "@/lib/utils";
+import { cn, pause } from "@/lib/utils";
 import { BoardLink } from "./board-link";
 import { EventLog } from "./event-log";
 import { MessageActions } from "./message-actions";
@@ -47,7 +47,8 @@ export function OrderDetail({ id, row, listHref, ...props }: OrderDetailProps) {
   const state = order && stateOf(order);
 
   const rereadList = useEffectEvent(() => {
-    if (row && stateOf(row) !== state) void mutate("orders");
+    // First the order itself is seen to change, and then the list.
+    if (row && stateOf(row) !== state) void pause(240).then(() => mutate("orders"));
   });
   useEffect(() => {
     if (state) rereadList();
@@ -141,7 +142,7 @@ function KnownOrder({ order, events, error, reload, replace, Title, titleRef, ha
     <a
       href={`/o#${shopperToken(order.shopper_url)}`}
       target="_blank"
-      className={buttonVariants({ variant: "outline" })}
+      className={buttonVariants({ variant: isHeld ? "primary" : "outline" })}
     >
       Open as the shopper
     </a>
@@ -208,6 +209,7 @@ function KnownOrder({ order, events, error, reload, replace, Title, titleRef, ha
               <ConfirmDialog
                 trigger={(asks) => <TextButton {...asks}>Release now</TextButton>}
                 title="Send this parcel without an answer?"
+                isHarmful={false}
                 confirm="Release it"
                 running="Releasing…"
                 keep="Keep holding"

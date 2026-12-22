@@ -26,7 +26,10 @@ export function Evidence() {
           give none.
         </p>
         <div className="max-w-[60ch] text-small text-caption">
-          <p>Recorded try-ons of the demo garments and live ones of visitors count together.</p>
+          <p>
+            Every try-on is made with the Clothsy AI API. Recorded ones of the demo garments and live ones of visitors count
+            together.
+          </p>
           {/* This line is always there, so that nothing below it moves when the numbers arrive. */}
           <div className="min-h-[1lh]">
             {tryOns.data?.updated_at && <p>Last try-on: {fullDate(tryOns.data.updated_at)}.</p>}

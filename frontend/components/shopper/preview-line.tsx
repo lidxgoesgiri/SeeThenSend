@@ -75,8 +75,8 @@ type NewsProps = { text: string; slot?: PreviewSlot; isOnlySpoken?: boolean; chi
 
 /** Always there, so that a screen reader notices when it starts to say something. */
 const News = ({ text, slot, isOnlySpoken = false, children }: NewsProps) => (
-  <p className={cn((!text || isOnlySpoken) && "sr-only")}>
-    <span role="status" data-slot={slot} tabIndex={-1} className="font-semibold">
+  <p className={cn(!text && "sr-only")}>
+    <span role="status" data-slot={slot} tabIndex={-1} className={cn("font-semibold", isOnlySpoken && "sr-only")}>
       {text}
     </span>{" "}
     {children}

@@ -63,7 +63,10 @@ test.describe("one order, from its link to the answer", () => {
     await expect(cancel).toBeFocused();
 
     await cancel.click();
-    await question.getByRole("button", { name: "Keep it" }).click();
+    // Enter pressed once too often cancels nothing.
+    await expect(question.getByRole("button", { name: "Keep it" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(question).toBeHidden();
     await expect(cancel).toBeFocused();
     await expect(title(page)).toHaveText("Ritu, shall we send it?");
 
@@ -95,6 +98,20 @@ test.describe("one order, from its link to the answer", () => {
     await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(cancel).toBeFocused();
+  });
+
+  test("whoever plays the store too finds the way back to it, and nobody else is shown one", async ({ page, request }) => {
+    const { store } = await openShopper(page, request);
+    await send(page, "Cobalt").click();
+    await expect(title(page)).toHaveText("Thanks, Ritu.");
+    const back = page.getByRole("link", { name: "See what the store sees" });
+    await expect(back).toHaveCount(0);
+
+    await page.evaluate((token) => localStorage.setItem("sts-workspace", token), store.token);
+    await page.reload();
+    await back.click();
+    await expect(page).toHaveURL("/store");
+    await expect(page.getByRole("link", { name: /Ritu said send/ })).toBeVisible();
   });
 
   test("a wrong address is a note for the store, not an answer", async ({ page, request }) => {
@@ -161,6 +178,7 @@ for (const link of ["/o", "/o#not-a-token"]) {
     await expect(page.getByText("Ask the store to send it again.")).toBeVisible();
     await expect(page.getByText("Loom & Lane")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Send it/ })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "SeeThenSend" })).toHaveAttribute("href", "/");
   });
 }
 
@@ -185,6 +203,7 @@ test.describe("states from the sample data", () => {
       const stamps = page.locator("[data-slot=stamp]");
       await (stamp ? expect(stamps).toHaveText(stamp) : expect(stamps).toHaveCount(0));
       if (text) await expect(page.getByText(text, { exact: true })).toBeVisible();
+      await expect(page.locator("[data-slot=receipt]"), "without a word on it there is no paper").toBeVisible({ visible: text !== null });
       await expect(page.getByRole("button", { name: /Send it|Cancel my|address/ })).toHaveCount(0);
     });
   }

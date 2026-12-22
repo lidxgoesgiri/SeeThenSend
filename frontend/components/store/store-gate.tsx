@@ -2,8 +2,9 @@
 
 import { useSyncExternalStore, type ReactNode } from "react";
 import { SWRConfig } from "swr";
+import { storeKey } from "@/lib/session";
 import { StartStore } from "./start-store";
-import { storeKey, StoreToken } from "./store-data";
+import { StoreToken } from "./store-data";
 
 const freshCache = { provider: () => new Map() };
 

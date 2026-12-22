@@ -37,7 +37,7 @@ const SIZES = [
 ] as const;
 
 const STATUSES: Status[] = [
-  { look: "turn", text: "Send the message" },
+  { look: "turn", text: "Message not sent" },
   { look: "waiting", text: "Waiting for Meera" },
   { look: "sent", text: "Meera said send" },
   { look: "stopped", text: "Meera cancelled" },

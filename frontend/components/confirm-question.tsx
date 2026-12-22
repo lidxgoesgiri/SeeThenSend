@@ -17,6 +17,8 @@ export type Question = {
   /** The same words while it is being done, like "Cancelling…". */
   running: string;
   keep: string;
+  /** False when it does what the order was placed for. */
+  isHarmful?: boolean;
   side: "store" | "shopper";
   onConfirm: () => Promise<void>;
 };
@@ -31,8 +33,10 @@ type ConfirmQuestionProps = Question & {
 
 /** It stays open until it is done, and says so when it did not work. */
 export function ConfirmQuestion(props: ConfirmQuestionProps) {
-  const { title, children, confirm, running, keep, side, onConfirm, isOpen, onOpenChange, container, asker } = props;
+  const { title, children, confirm, running, keep, isHarmful = true, side, onConfirm } = props;
+  const { isOpen, onOpenChange, container, asker } = props;
   const isDone = useRef(false);
+  const way = useRef<HTMLButtonElement>(null);
   const command = useCommand(async () => {
     await onConfirm();
     isDone.current = true;
@@ -41,16 +45,21 @@ export function ConfirmQuestion(props: ConfirmQuestionProps) {
 
   return (
     <AlertDialog open={isOpen} onOpenChange={onOpenChange}>
-      {/* Once it is done, what it led to takes the focus. */}
-      <AlertDialogContent container={container} finalFocus={() => !isDone.current && asker}>
+      {/* Enter pressed once too often changes nothing. Once it is done, what it led to takes the focus. */}
+      <AlertDialogContent container={container} initialFocus={way} finalFocus={() => !isDone.current && asker}>
         <AlertDialogTitle>{title}</AlertDialogTitle>
         <AlertDialogDescription>{children}</AlertDialogDescription>
         {command.error && <ProblemNotice error={command.error} side={side} doing="sending" />}
         <div className="grid gap-2">
-          <Button variant="danger" focusableWhenDisabled disabled={command.isClosed} onClick={() => command.run()}>
+          <Button
+            variant={isHarmful ? "danger" : "primary"}
+            focusableWhenDisabled
+            disabled={command.isClosed}
+            onClick={() => command.run()}
+          >
             {command.isRunning ? running : confirm}
           </Button>
-          <AlertDialogCancel>{keep}</AlertDialogCancel>
+          <AlertDialogCancel ref={way}>{keep}</AlertDialogCancel>
         </div>
       </AlertDialogContent>
     </AlertDialog>

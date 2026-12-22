@@ -8,6 +8,8 @@ type Results = Schema<"StudyResults">;
 /** Fewer than this say more about chance than about the service. The backend draws the lines at the same places. */
 export const ENOUGH_RUNS = 5;
 export const ENOUGH_PEOPLE = 10;
+/** With fewer, "95 of 100" would only be another word for the slowest one. */
+const ENOUGH_FOR_95 = 20;
 
 export type Measure = {
   name: string;
@@ -27,20 +29,20 @@ type Finding = Measures & { finding: string | undefined };
 
 /** The space does not break: "21" at the end of a line and "s" on the next could not be read. */
 const inSeconds = (ms: number) => `${Math.round(ms / 1000)}\u00a0s`;
+const inDeltaE = (distance: number) => `${distance.toFixed(1)}\u00a0ΔE00`;
 const runsOf = (n: number | undefined) => (n === undefined ? undefined : count(n, "run"));
 const people = (n: number) => (n === 1 ? "1 person" : `${n} people`);
 
 const failedRuns = ({ outcomes }: Evidence) => Object.values(outcomes.failed).reduce((sum, amount) => sum + amount, 0);
 const allRuns = (evidence: Evidence) => evidence.outcomes.ready + failedRuns(evidence);
 
-/** The three or four times, all on the scale of the longest one that is shown. */
+/** The three or four times, all on the scale of the slowest one. */
 const time =
-  (latency: Evidence["latency"] | undefined, longest: "p95_ms" | "max_ms") =>
+  (latency: Evidence["latency"] | undefined) =>
   (name: string, ms: number | null | undefined): Measure => {
     if (!latency) return { name, value: undefined, part: 0 };
-    const whole = latency[longest];
-    if (latency.n < ENOUGH_RUNS || ms == null || !whole) return { name, value: null };
-    return { name, value: inSeconds(ms), part: ms / whole };
+    if (latency.n < ENOUGH_RUNS || ms == null || !latency.max_ms) return { name, value: null };
+    return { name, value: inSeconds(ms), part: ms / latency.max_ms };
   };
 
 const tooFew = (runs: number, none: string, unsaid: string) =>
@@ -50,7 +52,7 @@ const tooFew = (runs: number, none: string, unsaid: string) =>
 export function measures(evidence: Evidence | undefined): Measures[] {
   const { latency, colour } = evidence ?? {};
   const runs = evidence && allRuns(evidence);
-  const lasted = time(latency, "p95_ms");
+  const lasted = time(latency);
   const share = (name: string, some: number | undefined, all: number | undefined): Measure => {
     if (some === undefined || all === undefined) return { name, value: undefined };
     return all < ENOUGH_RUNS ? { name, value: null } : { name, value: `${some} of ${all}`, part: some / all };
@@ -63,7 +65,7 @@ export function measures(evidence: Evidence | undefined): Measures[] {
       rows: [
         lasted("Fastest", latency?.min_ms),
         lasted("Half ready in", latency?.p50_ms),
-        lasted("95 of 100 within", latency?.p95_ms),
+        lasted("Slowest", latency?.max_ms),
       ],
     },
     {
@@ -79,13 +81,14 @@ export function measures(evidence: Evidence | undefined): Measures[] {
 
 export function speed(evidence: Evidence | undefined): Finding {
   const latency = evidence?.latency;
-  const { p50_ms: half, p95_ms: most } = latency ?? {};
+  const { p50_ms: half, max_ms: slowest } = latency ?? {};
+  const most = latency && latency.n >= ENOUGH_FOR_95 ? latency.p95_ms : null;
   const none = latency?.excluded ? "No time is exact enough to count yet." : "No try-on has been timed yet.";
-  const lasted = time(latency, "max_ms");
+  const lasted = time(latency);
   return {
     finding:
-      half != null && most != null
-        ? `Half were ready in ${inSeconds(half)}, 95 of 100 within ${inSeconds(most)}.`
+      half != null && slowest != null
+        ? `Half were ready in ${inSeconds(half)}, ${most == null ? `the slowest in ${inSeconds(slowest)}` : `95 of 100 within ${inSeconds(most)}`}.`
         : latency && tooFew(latency.n, none, "how long it takes"),
     title: "Until the picture is there",
     amount: runsOf(latency?.n),
@@ -93,7 +96,7 @@ export function speed(evidence: Evidence | undefined): Finding {
       lasted("Fastest", latency?.min_ms),
       lasted("Half ready in", half),
       lasted("95 of 100 within", most),
-      lasted("Slowest", latency?.max_ms),
+      lasted("Slowest", slowest),
       { name: "Left out", value: latency && String(latency.excluded) },
     ],
   };
@@ -115,8 +118,8 @@ export function colour(evidence: Evidence | undefined): Finding {
     rows: [
       of("Kept the colour", known?.match),
       of("Another colour", known?.shifted),
-      { name: "Half differ by less than", value: found && (known?.median_de00?.toFixed(1) ?? null) },
-      { name: "Set aside above", value: found?.threshold_de00.toFixed(1) },
+      { name: "Half differ by less than", value: found && (known?.median_de00 == null ? null : inDeltaE(known.median_de00)) },
+      { name: "Set aside above", value: found && inDeltaE(found.threshold_de00) },
       { name: "Could not be measured", value: found && String(found.unmeasured) },
     ],
   };

@@ -23,7 +23,7 @@ test.describe("the store and the shopper on one screen", () => {
     page.on("request", (sent) => void (sent.url().includes("/shopper/") && asked.push(sent.url())));
     await openBoard(page, request, 1006);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("A-line midi dress in Cobalt");
-    await expect(status(page)).toHaveText("Send the message");
+    await expect(status(page)).toHaveText("Message not sent");
     await expect(detail(page).getByText("Ritu Chawla, House 61, Mill Side Avenue, Ludhiana")).toBeVisible();
     await expect(detail(page).getByText("₹1,799 cash on delivery")).toBeVisible();
     await expect(phone(page)).toContainText("Nothing yet. Ritu gets the link when you prepare the message.");
@@ -45,6 +45,7 @@ test.describe("the store and the shopper on one screen", () => {
     // Cause and effect stand next to each other, without scrolling.
     await expect(status(page)).toBeInViewport({ ratio: 1 });
     await phone(page).getByRole("radio", { name: "Mustard" }).check();
+    await expect(phone(page).getByRole("link", { name: "See what the store sees" }), "it stands next to it").toHaveCount(0);
     const send = phone(page).getByRole("button", { name: "Send it in Mustard" });
     await expect(send).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => scrollY)).toBe(0);
@@ -85,12 +86,16 @@ test.describe("the store and the shopper on one screen", () => {
     await release.click();
     const question = page.getByRole("alertdialog", { name: "Send this parcel without an answer?" });
     await expect(question).toContainText("You can't undo this.");
-    await question.getByRole("button", { name: "Keep holding" }).click();
+    // Enter pressed once too often keeps things as they are.
+    await expect(question.getByRole("button", { name: "Keep holding" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(question).toBeHidden();
     await expect(release).toBeFocused();
+    await expect(status(page)).toHaveText("No answer yet");
     await release.click();
     await question.getByRole("button", { name: "Release it" }).click();
     await expect(status(page)).toHaveText("Released by you");
-    await expect(detail(page).getByText("Pack the Maroon one. No courier is connected in this demo.")).toBeFocused();
+    await expect(detail(page).getByText(/^Pack the (Maroon|Teal) one\. No courier is connected in this demo\.$/)).toBeFocused();
     await expect(log(page).getByRole("listitem").last()).toContainText("Released by you");
     await expect(phone(page).getByRole("heading", { name: "The store sent this order." })).toBeVisible();
   });
@@ -154,6 +159,21 @@ test.describe("the store and the shopper on one screen", () => {
     await expect(button(page, "Prepare the message")).toHaveCount(0);
   });
 
+  for (const width of [390, 1440]) {
+    test(`a second press in the same place does not lead out of the demo at ${width}`, async ({ page, request }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await openBoard(page, request, 1006);
+      const place = await button(page, "Prepare the message").boundingBox();
+      await button(page, "Prepare the message").click();
+      await expect(detail(page).getByRole("link", { name: "Send by chat" })).toBeVisible();
+      const next = await page.evaluate(
+        ({ x, y, width, height }) => document.elementFromPoint(x + width / 2, y + height / 2)?.closest("a, button")?.textContent ?? "",
+        place!,
+      );
+      expect(next).not.toContain("Send by chat");
+    });
+  }
+
   test("a browser that keeps the clipboard to itself says what to do instead", async ({ page, request }) => {
     await page.addInitScript(() => {
       navigator.clipboard.writeText = () => Promise.reject(new DOMException("no", "NotAllowedError"));
@@ -169,11 +189,11 @@ test("one sentence says what the messages changed, and an answer changes it", as
   const summary = list(page).getByText("Example data").locator("..");
   await expect(summary).toBeVisible();
   await expect(summary).toHaveText(
-    "40% of messages answered, usually after 18 minutes. 1 parcel not sent, about ₹160 saved if a refused parcel costs ₹160. Example data",
+    "2 of 5 messages answered, usually after 18 minutes. 1 parcel not sent, about ₹160 saved if a refused parcel costs ₹160. Example data",
   );
   await phone(page).getByRole("button", { name: "Cancel my order" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Cancel my order" }).click();
-  await expect(summary).toContainText("60% of messages answered, usually after ", { timeout: 3000 });
+  await expect(summary).toContainText("3 of 5 messages answered, usually after ", { timeout: 3000 });
   await expect(summary).toContainText("2 parcels not sent, about ₹320 saved if a refused parcel costs ₹160. Example data");
 });
 
@@ -324,6 +344,9 @@ test.describe("on every screen", () => {
       const here = page.getByRole("navigation", { name: "Store" }).locator("[aria-current=page]");
       await expect(pages).toHaveText(["Orders", "Shop", "Rules", "Measurements"]);
       await expect(here).toHaveText("Orders");
+      const start = page.getByRole("banner").getByRole("link", { name: "SeeThenSend, the start page" });
+      await expect(start).toHaveAttribute("href", "/");
+      await expect(start.getByText("SeeThenSend"), "where there is room, the name stands next to the mark").toBeVisible({ visible: width >= 1024 });
       for (const [name, title] of [
         ["Shop", "Place a cash-on-delivery order and watch it wait."],
         ["Rules", "Rules"],
@@ -381,14 +404,32 @@ test.describe("on every screen", () => {
     await expect(detail(page)).toHaveCount(0);
 
     await page.setViewportSize({ width: 390, height: 844 });
+    const guide = page.getByRole("listitem").filter({ hasText: /^(Open|Prepare|Watch)/ });
+    await expect(guide).toHaveText(["Open an order", "Prepare the message", /^Open it .*as the shopper and answer$/, "Watch the order change"]);
     await list(page).getByRole("link", { name: /Neha/ }).click();
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await expect(guide.first()).toHaveText("Prepare the message");
     await expect(list(page)).toBeHidden();
     await expect(phone(page)).toHaveCount(0);
     const shopper = detail(page).getByRole("link", { name: "Open as the shopper" });
+    await expect(detail(page).locator("a, button").first(), "what the demo goes on with comes first").toHaveText("Open as the shopper");
     await expect(shopper).toHaveAttribute("href", /\/o#/);
     await expect(shopper).toHaveAttribute("target", "_blank");
   });
+
+  for (const [width, height] of [[1280, 585], [1366, 650], [1280, 720]] as const) {
+    test(`the colours stay in sight on the phone in a window of ${width} by ${height}`, async ({ page, request }) => {
+      await page.setViewportSize({ width, height });
+      await openBoard(page, request, 1005);
+      const colours = phone(page).getByRole("radio");
+      await expect(colours).toHaveCount(2);
+      const [bar, ...choices] = await Promise.all([
+        phone(page).locator("[data-slot=answer-bar]").boundingBox(),
+        ...(await colours.all()).map((colour) => colour.locator("xpath=ancestor::label").boundingBox()),
+      ]);
+      for (const choice of choices) expect((choice?.y ?? NaN) + (choice?.height ?? NaN)).toBeLessThanOrEqual(bar?.y ?? NaN);
+    });
+  }
 
   for (const width of [320, 390, 768, 1024, 1280, 1440]) {
     test(`nothing sticks out sideways at ${width}`, async ({ page, request }) => {

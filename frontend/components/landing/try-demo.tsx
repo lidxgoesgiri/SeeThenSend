@@ -5,9 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { ProblemNotice } from "@/components/problem-notice";
-import { storeKey } from "@/components/store/store-data";
 import { Button, buttonVariants, TextButton } from "@/components/ui/button";
 import { api } from "@/lib/api/client";
+import { storeKey } from "@/lib/session";
 import { useCommand } from "@/lib/use-command";
 import { cn } from "@/lib/utils";
 
@@ -46,7 +46,7 @@ export function TryDemo({ isCompact = false, children }: TryDemoProps) {
       <div className={cn(!isCompact && "flex flex-wrap items-center gap-x-5 gap-y-1 md:gap-y-3")}>
         {token !== null && !isFirst ? (
           <>
-            <Link href="/store" className={cn(buttonVariants(look), isCompact && "lg:w-full")}>
+            <Link href="/store" className={buttonVariants(look)}>
               {isCompact ? "Try the demo" : "Back to your demo store"} {arrow}
             </Link>
             {!isCompact && (
@@ -61,7 +61,7 @@ export function TryDemo({ isCompact = false, children }: TryDemoProps) {
             focusableWhenDisabled
             disabled={isClosed}
             onClick={openFirst}
-            className={isCompact ? "w-32 max-[359px]:w-28 max-[359px]:px-2 lg:w-full" : "w-44"}
+            className={isCompact ? "w-32 max-[359px]:w-28 max-[359px]:px-2" : "w-44"}
           >
             {isOpening ? "Opening…" : "Try the demo"} {!isOpening && arrow}
           </Button>
@@ -69,7 +69,7 @@ export function TryDemo({ isCompact = false, children }: TryDemoProps) {
         {children}
       </div>
       {start.error && (
-        <div className={cn(isCompact && "max-lg:absolute max-lg:inset-x-0 max-lg:top-full lg:mt-3")}>
+        <div className={cn(isCompact && "absolute inset-x-0 top-full")}>
           <ProblemNotice error={start.error} side="store" doing="sending" />
         </div>
       )}

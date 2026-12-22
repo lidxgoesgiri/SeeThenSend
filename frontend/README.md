@@ -38,6 +38,7 @@ event or status still has no text.
 | `components/` | `ui/` has the controls, `proof/` the pieces of the order's story, `motion/` the switch for movement |
 | `lib/` | The API client, the texts for every status and error, photo preparation, dates and prices |
 | `styles/` | `tokens.css` is the only place with colour values |
+| `public/` | `hero/` has the pictures of the home page. `scripts/home-pictures.mjs` cuts them from the store's catalogue |
 
 - **Requests.** The browser only talks to its own site. `proxy.ts` throws away what a visitor claims in
   `X-Proxy-Secret` and `X-Client-Ip`, fills in both, and passes the request on to the backend.

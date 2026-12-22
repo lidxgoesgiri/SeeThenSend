@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 type MessageActionsProps = {
   /** Undefined while it is read again. */
   message: Schema<"Message"> | undefined;
+  /** What comes before them. */
   children: ReactNode;
 };
 
@@ -35,16 +36,7 @@ export function MessageActions({ message, children }: MessageActionsProps) {
   return (
     <>
       <div className="grid w-full gap-3 sm:flex sm:flex-wrap">
-        <a
-          {...(message && { href: message.whatsapp_url })}
-          target="_blank"
-          rel="noreferrer"
-          aria-describedby={noteId}
-          className={cn(buttonVariants(), !message && "opacity-60")}
-        >
-          Send by chat
-          <ArrowRight aria-hidden />
-        </a>
+        {children}
         <Button
           variant="outline"
           className="min-w-38"
@@ -53,7 +45,16 @@ export function MessageActions({ message, children }: MessageActionsProps) {
         >
           {copy === "done" ? "Copied" : "Copy message"}
         </Button>
-        {children}
+        <a
+          {...(message && { href: message.whatsapp_url })}
+          target="_blank"
+          rel="noreferrer"
+          aria-describedby={noteId}
+          className={cn(buttonVariants({ variant: "outline" }), !message && "opacity-60")}
+        >
+          Send by chat
+          <ArrowRight aria-hidden />
+        </a>
       </div>
       <p id={noteId} role="status" className="text-small text-caption">
         {copy === "refused"

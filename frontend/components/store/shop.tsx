@@ -15,6 +15,10 @@ const PAYMENTS: { id: PaymentMethod; name: string }[] = [
   { id: "cod", name: "Cash on delivery" },
   { id: "prepaid", name: "Paid online" },
 ];
+const TITLE = {
+  cod: "Place a cash-on-delivery order and watch it wait.",
+  prepaid: "Place a paid order and watch it go straight out.",
+} satisfies Record<PaymentMethod, string>;
 
 const SHELF = "grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-4";
 
@@ -28,7 +32,7 @@ export function Shop() {
     // The cards may reach past the edge of a small screen on their way.
     <div className="mx-auto max-w-400 overflow-x-clip px-4 pt-5 pb-10 lg:px-6">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pb-5">
-        <h1 className="text-screen">Place a cash-on-delivery order and watch it wait.</h1>
+        <h1 className="text-screen">{TITLE[payment]}</h1>
         <fieldset className="flex gap-2.5">
           <legend className="sr-only">Payment</legend>
           {PAYMENTS.map(({ id, name: text }) => (

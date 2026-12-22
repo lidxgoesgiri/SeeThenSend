@@ -17,7 +17,7 @@ export type PreviewLine = {
   button: { does: "add-photo" | "change-photo" | "start"; text: string } | null;
   /** Read aloud whenever it changes. */
   news: string;
-  /** The picture itself is the news on screen. */
+  /** The picture itself is the news on screen. What stands in `details` is seen all the same. */
   isOnlySpoken: boolean;
   /** What else there is to say, never read aloud by itself. */
   details: string;
@@ -30,8 +30,8 @@ type PreviewState = {
   order: ShopperOrder;
   option: ShopperOption;
   showing: Showing;
-  /** Why the try-on of this colour failed, once that is known. */
-  failure: Schema<"TryOn">["error"];
+  /** How the try-on of this colour went, once that is known. */
+  ended: Pick<Schema<"TryOn">, "elapsed_ms" | "verdict" | "error"> | null;
   arrivals: Arrival[];
 };
 
@@ -46,12 +46,16 @@ export function pictureOf(option: ShopperOption, showing: Showing, setAside: Sch
   return option.picture;
 }
 
+/** The caption already says so when the colour could not be checked. */
+const madeText = ({ elapsed_ms, verdict }: NonNullable<PreviewState["ended"]>) =>
+  `Made in ${Math.round(elapsed_ms / 1000)} s.${verdict === "match" ? " The colour matches the garment photo." : ""}`;
+
 function wayBack({ picture }: ShopperOption): PreviewLine["link"] {
   return { to: "best", text: picture.kind === "garment" ? "Back to the garment" : "Back to the model" };
 }
 
 /** What stands under the picture: how the preview of this colour is doing and what can be done about it. */
-export function previewLine({ order, option, showing, failure, arrivals }: PreviewState): PreviewLine {
+export function previewLine({ order, option, showing, ended, arrivals }: PreviewState): PreviewLine {
   const { available, reason } = order.live_tryon;
   const link = isSampleShown(option, showing) ? wayBack(option) : null;
   switch (previewOf(order, option)) {
@@ -70,6 +74,7 @@ export function previewLine({ order, option, showing, failure, arrivals }: Previ
         button: { does: "change-photo", text: "Use another photo" },
         news: isNew ? "Your preview is ready." : "",
         isOnlySpoken: isNew,
+        details: ended ? madeText(ended) : "",
       };
     }
     case "set-aside":
@@ -80,6 +85,7 @@ export function previewLine({ order, option, showing, failure, arrivals }: Previ
         link: showing === "anyway" ? { to: "best", text: "Hide it" } : { to: "anyway", text: "Show it anyway" },
       };
     case "failed": {
+      const failure = ended?.error;
       if (!failure) return NOTHING;
       const repair = {
         retry: { does: "start", text: "Try again" },

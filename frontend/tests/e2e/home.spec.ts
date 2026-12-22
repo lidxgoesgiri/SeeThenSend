@@ -50,19 +50,19 @@ test("the opening shows the whole idea, and sends nothing", async ({ page }) => 
   await expect(row(page)).toContainText("Waiting for Neha");
   await expect(phone(page).getByRole("status")).toHaveText("Held for you until tomorrow, 09:40");
 
-  await phone(page).getByRole("radio", { name: "Maroon" }).check();
-  await expect(phone(page).getByRole("img")).toHaveAttribute("alt", /in maroon$/);
-  await expect(row(page)).toContainText("Festive cotton kurta in Teal");
-  await phone(page).getByRole("button", { name: "Send it in Maroon" }).click();
-  await expect(phone(page).getByRole("status")).toHaveText("Your answer: send it in Maroon");
-  await expect(phone(page).getByRole("heading", { name: "Thanks, Neha." })).toBeFocused();
-  await expect(phone(page)).toContainText("Sent in Maroon");
-  await expect(row(page)).toContainText("Neha said send");
+  await phone(page).getByRole("radio", { name: "Teal" }).check();
+  await expect(phone(page).getByRole("img")).toHaveAttribute("alt", /in teal$/);
   await expect(row(page)).toContainText("Festive cotton kurta in Maroon");
+  await phone(page).getByRole("button", { name: "Send it in Teal" }).click();
+  await expect(phone(page).getByRole("status")).toHaveText("Your answer: send it in Teal");
+  await expect(phone(page).getByRole("heading", { name: "Thanks, Neha." })).toBeFocused();
+  await expect(phone(page)).toContainText("Sent in Teal");
+  await expect(row(page)).toContainText("Neha said send");
+  await expect(row(page)).toContainText("Festive cotton kurta in Teal");
 
   await phone(page).getByRole("button", { name: "Start over" }).click();
   await expect(phone(page).getByRole("heading", { name: "Neha, shall we send it?" })).toBeFocused();
-  await expect(phone(page).getByRole("radio", { name: "Teal" })).toBeChecked();
+  await expect(phone(page).getByRole("radio", { name: "Maroon" })).toBeChecked();
   await expect(row(page)).toContainText("Waiting for Neha");
 
   await phone(page).getByRole("button", { name: "Cancel my order" }).click();
@@ -77,7 +77,9 @@ test("the order in the opening is one that waits in every demo store", async ({ 
   expect({ status, isAsked: message_sent_at !== null }).toEqual({ status: "on_hold", isAsked: true });
   await page.goto("/");
   await expect(row(page)).toContainText(`Order ${number}, ${customer.name.split(" ")[0]}, ${customer.city}`);
-  await expect(row(page)).toContainText(`${product.title} in ${current_variant.color_name}`);
+  await expect(row(page)).toContainText(product.title);
+  // The colour that the try-on hits best comes first here, whichever of the two was ordered there.
+  await expect(phone(page).getByRole("radio", { name: current_variant.color_name })).toBeVisible();
   await expect(row(page)).toContainText(`₹${total_inr.toLocaleString("en-IN")} cash on delivery`);
 });
 
@@ -122,6 +124,7 @@ test("every AI picture is called one, and stands with its caption", async ({ pag
     expect(alt, file).toMatch(/^AI-generated picture: .+ in \w+$/);
     expect(shopPhoto, file).toBe(true);
   }
+  await expect(page.locator("#how")).toContainText("Every try-on is made with the Clothsy AI API.");
 });
 
 test.describe("the measurements", () => {
@@ -158,20 +161,42 @@ test.describe("the measurements", () => {
   });
 });
 
-test("the bar of a phone makes room while somebody reads on, and comes back", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+for (const width of [390, 1440]) {
+  test(`the bar makes room while somebody reads on, and comes back at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/");
+    await expect(page.locator(".measured .bar")).toHaveCount(5);
+    const bar = page.getByRole("banner");
+    await expect(bar).toBeInViewport();
+    await page.evaluate(() => scrollBy(0, 900));
+    await expect(bar).not.toBeInViewport();
+    await page.evaluate(() => scrollBy(0, -60));
+    await expect(bar).toBeInViewport();
+    await page.evaluate(() => scrollBy(0, 400));
+    await expect(bar).not.toBeInViewport();
+    await bar.getByRole("button", { name: "Try the demo" }).focus();
+    await expect(bar).toBeInViewport();
+  });
+}
+
+test("every link of the bar leads to its part, and the bar never covers the heading", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await expect(page.locator(".measured .bar")).toHaveCount(5);
   const bar = page.getByRole("banner");
-  await expect(bar).toBeInViewport();
-  await page.evaluate(() => scrollBy(0, 900));
-  await expect(bar).not.toBeInViewport();
-  await page.evaluate(() => scrollBy(0, -60));
-  await expect(bar).toBeInViewport();
-  await page.evaluate(() => scrollBy(0, 400));
-  await expect(bar).not.toBeInViewport();
-  await bar.getByRole("button", { name: "Try the demo" }).focus();
-  await expect(bar).toBeInViewport();
+  const links = bar.getByRole("navigation").getByRole("link");
+  await expect(links).toHaveCount(4);
+  for (const i of [3, 0, 2, 1]) {
+    await links.nth(i).click();
+    const heading = page.locator(`${await links.nth(i).getAttribute("href")} h2`);
+    await expect(heading).toBeInViewport();
+    // Whoever wants the bar turns round, and then it lies on top of the page.
+    await page.evaluate(() => scrollBy({ top: -10, behavior: "instant" }));
+    await expect.poll(() => bar.evaluate((it) => it.getBoundingClientRect().top)).toBe(0);
+    const { top } = await heading.evaluate((it) => it.getBoundingClientRect().toJSON());
+    expect(top).toBeGreaterThan(60);
+    expect(top).toBeLessThan(300);
+  }
 });
 
 test("a question opens on its answer", async ({ page }) => {
