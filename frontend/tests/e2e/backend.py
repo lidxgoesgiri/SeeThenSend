@@ -12,12 +12,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "backend"))
 os.environ["PYTEST_XDIST_WORKER"] = "e2e"  # the test database sts_test_e2e
 
-import uvicorn  # noqa: E402
+import uvicorn
 
-from app.catalog import service as catalog  # noqa: E402
-from app.platform import middleware  # noqa: E402
-from app.testkit import db, images  # noqa: E402
-from app.testkit.shelf import Shelf  # noqa: E402
+from app.catalog import service as catalog
+from app.platform import middleware
+from app.testkit import db, images
+from app.testkit.shelf import Shelf
 
 PEOPLE = {"model": "#B98A68", "sample": "#7A5238"}
 
