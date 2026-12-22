@@ -124,7 +124,7 @@ def _collect(engine: clothsy.Client, job: Job, ask: Callable[..., Any], sleep: C
             pending_at = seen
         if found.state == "failed":
             job.end("failed", error_code="engine-failed")
-            return "failed, engine-failed"
+            return f"failed, engine-failed. {found.message or ''}".rstrip()
         picture = ask(fetch, engine, found.result_url)
     except (clothsy.Refused, clothsy.Temporary):  # it is paid for, so this is not the end while Clothsy still has it
         if clock.now() - requested_at <= timedelta(seconds=config.RESULT_GIVE_UP_S):
