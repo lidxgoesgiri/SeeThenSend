@@ -12,6 +12,10 @@ export function useEnter() {
           if (!isIntersecting) continue;
           target.setAttribute("data-enter", "in");
           seen.unobserve(target);
+          // Left on, the move would play again whenever its animation is switched off and on.
+          void Promise.allSettled(target.getAnimations().map(({ finished }) => finished)).then(() =>
+            target.removeAttribute("data-enter"),
+          );
         }
       },
       { rootMargin: "0px 0px -12%" },

@@ -1,3 +1,5 @@
+import { keepPlace } from "./keep-place";
+
 const KEY = "sts-motion";
 const listeners = new Set<() => void>();
 
@@ -18,7 +20,9 @@ export function applyMotion() {
 }
 
 export function chooseMotion(on: boolean) {
-  document.documentElement.dataset.motion = on ? "on" : "off";
+  keepPlace(() => {
+    document.documentElement.dataset.motion = on ? "on" : "off";
+  });
   try {
     localStorage.setItem(KEY, on ? "on" : "off");
   } catch {

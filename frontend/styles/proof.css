@@ -1,23 +1,18 @@
 /* Signature pieces. */
 @layer template.sections {
-  /* A try-on on the model, 3 by 4. Where the frame leaves room beside it, its sides melt into the ground.
-     The ground is drawn over the picture: a mask on it would make a slow phone drop frames. */
+  /* The studio goes on beside a picture that was made in it, so that only the frame has an edge. */
   .studio {
-    container-type: size;
+    --left: var(--model-left);
+    --right: var(--model-right);
+    /* The colours are those of a whole picture. One that is cut off below the hem ends somewhere above the floor. */
+    --tall: calc(100% / var(--kept, 1));
+    background:
+      linear-gradient(var(--left)) 0 0 / 50% var(--tall) no-repeat,
+      linear-gradient(var(--right)) 100% 0 / 50% var(--tall) no-repeat;
 
-    &::after {
-      --room: max(0px, 50cqw - 37.5cqh);
-      --melt: calc(var(--room) + min(var(--room), 12cqh));
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(
-        90deg,
-        var(--photo) var(--room),
-        transparent var(--melt),
-        transparent calc(100% - var(--melt)),
-        var(--photo) calc(100% - var(--room))
-      );
+    &.sample {
+      --left: var(--sample-left);
+      --right: var(--sample-right);
     }
   }
 }

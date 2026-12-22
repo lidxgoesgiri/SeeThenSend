@@ -140,6 +140,9 @@ for (const width of [320, 390, 768, 1440]) {
     await limit(page).fill("1000001");
     await save(page).click();
     await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
+    for (const amount of [limit(page), refused(page)]) {
+      expect(await amount.evaluate((field) => field.scrollWidth - field.clientWidth), "every digit is seen").toBeLessThanOrEqual(0);
+    }
     expect(await sidewaysOverflow(page)).toEqual([]);
     expect(await smallTargets(page)).toEqual([]);
     expect(await barriers(page)).toEqual([]);

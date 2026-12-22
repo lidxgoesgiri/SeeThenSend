@@ -14,11 +14,14 @@ const OUTLINES = PLACES.map(({ column, row }) => `M${at(column)} ${at(row)}h14v1
 
 /** What the problem costs, as squares to count. */
 export const HundredOrders = () => (
-  <section id="why" className="bg-paper px-(--side) py-(--section)">
+  <section
+    id="why"
+    className="grid gap-x-14 bg-paper px-(--side) py-(--section) xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] xl:grid-rows-[auto_1fr]"
+  >
     <h2 data-enter="" className="max-w-[18ch] text-section">
       Out of 100 orders, this many were not delivered.
     </h2>
-    <div className="mt-9 grid grid-cols-2 gap-[clamp(24px,5vw,72px)] md:mt-14">
+    <div className="mt-9 grid grid-cols-2 gap-[clamp(24px,5vw,72px)] md:mt-14 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mt-0">
       {GRIDS.map(({ missed, share, name }) => (
         <div key={name} className="hundred">
           <svg viewBox="0 0 200 200" aria-hidden className="w-full max-w-90">
@@ -40,12 +43,14 @@ export const HundredOrders = () => (
         </div>
       ))}
     </div>
-    <p className="mt-7 max-w-[62ch] text-small text-caption">
-      One large Indian marketplace reported delivering 75.85% of its shipped cash-on-delivery orders and 96.39% of its
-      prepaid ones (April to September 2025). The filled squares are the rest.
-    </p>
-    <a href={SOURCE} className="inline-flex min-h-11 items-center text-small font-medium">
-      Source: its share offer notice
-    </a>
+    <div className="mt-7">
+      <p className="max-w-[62ch] text-small text-caption">
+        One large Indian marketplace reported delivering 75.85% of its shipped cash-on-delivery orders and 96.39% of its
+        prepaid ones (April to September 2025). The filled squares are the rest.
+      </p>
+      <a href={SOURCE} className="inline-flex min-h-11 items-center text-small font-medium">
+        Source: its share offer notice
+      </a>
+    </div>
   </section>
 );

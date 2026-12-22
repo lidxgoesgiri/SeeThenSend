@@ -22,8 +22,8 @@ const order = (change: Partial<Held>): Held => ({
 
 describe("what the store reads", () => {
   test.each<[Partial<Held>, string, string]>([
-    [{ message_sent_at: null }, "turn", "Send the message"],
-    [{ message_sent_at: null, attention: "no_answer" }, "turn", "Send the message"],
+    [{ message_sent_at: null }, "turn", "Message not sent"],
+    [{ message_sent_at: null, attention: "no_answer" }, "turn", "Message not sent"],
     [{ attention: "address" }, "turn", "Address to check"],
     [{ attention: "no_answer" }, "turn", "No answer yet"],
     [{}, "waiting", "Waiting for Meera"],
@@ -138,6 +138,10 @@ describe("the log", () => {
   ])("%o reads %s", (change, text) => {
     expect(eventText(event(change), about)).toBe(text);
   });
+
+  test("an order that was never held says so in the same words as its label", () => {
+    expect(eventText(event({ type: "released", actor: "rule" }), { ...about, wasHeld: false })).toBe("Not held");
+  });
 });
 
 describe("pictures", () => {
@@ -200,7 +204,7 @@ test("every reason ends with what still works", () => {
 });
 
 describe("what the messages changed", () => {
-  const ANSWERED = "40% of messages answered, usually after 18 minutes.";
+  const ANSWERED = "2 of 5 messages answered, usually after 18 minutes.";
   const SAVED = "1 parcel not sent, about ₹160 saved if a refused parcel costs ₹160.";
   const nothingSaved = { dispatches_avoided: 0, avoided_cost_inr: 0 };
 
@@ -212,11 +216,13 @@ describe("what the messages changed", () => {
     ],
     [{ rto_cost_inr: 0, avoided_cost_inr: 0 }, `${ANSWERED} 1 parcel not sent.`],
     [nothingSaved, ANSWERED],
-    [{ ...nothingSaved, answer_rate: 0, median_minutes_to_answer: null }, "0% of messages answered."],
-    [{ answer_rate: null, median_minutes_to_answer: null }, SAVED],
-    [{ ...nothingSaved, answer_rate: null, median_minutes_to_answer: null }, ""],
+    [{ ...nothingSaved, answered: 0, median_minutes_to_answer: null }, "0 of 5 messages answered."],
+    [{ ...nothingSaved, messages_sent: 1, answered: 1 }, "1 of 1 message answered, usually after 18 minutes."],
+    [{ messages_sent: 0, answered: 0, median_minutes_to_answer: null }, SAVED],
+    [{ ...nothingSaved, messages_sent: 0, answered: 0, median_minutes_to_answer: null }, ""],
   ])("%o reads: %s", (change, text) => {
-    const summary = { answer_rate: 0.4, median_minutes_to_answer: 18, dispatches_avoided: 1, avoided_cost_inr: 160, rto_cost_inr: 160 };
+    const saved = { dispatches_avoided: 1, avoided_cost_inr: 160, rto_cost_inr: 160 };
+    const summary = { messages_sent: 5, answered: 2, median_minutes_to_answer: 18, ...saved };
     expect(summaryText({ ...summary, ...change })).toBe(text);
   });
 
@@ -227,8 +233,8 @@ describe("what the messages changed", () => {
     [125, "after 2 hours"],
     [4320, "after 72 hours"],
   ])("a median of %d minutes is usually %s", (median_minutes_to_answer, text) => {
-    expect(summaryText({ answer_rate: 0.667, median_minutes_to_answer, ...nothingSaved, rto_cost_inr: 160 })).toBe(
-      `67% of messages answered, usually ${text}.`,
+    expect(summaryText({ messages_sent: 3, answered: 2, median_minutes_to_answer, ...nothingSaved, rto_cost_inr: 160 })).toBe(
+      `2 of 3 messages answered, usually ${text}.`,
     );
   });
 });

@@ -42,12 +42,6 @@
           animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
           animation-range: cover 34vh cover 56vh;
         }
-        /* Below this width the sentence would leave the screen on its way. */
-        @media (max-width: 1023px) {
-          .wont {
-            --from: 16px;
-          }
-        }
       }
     }
   }
@@ -67,7 +61,7 @@
 }
 @keyframes truth-slides-in {
   from {
-    translate: var(--from, 56px) 0;
+    translate: var(--page) 0; /* never further than the margin, or it would leave the screen */
     opacity: 0.6;
   }
 }

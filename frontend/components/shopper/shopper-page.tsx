@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import useSWR from "swr";
+import { Brand } from "@/components/brand";
 import { Loading } from "@/components/loading";
 import { ProblemNotice, ProblemPage } from "@/components/problem-notice";
 import { GarmentWipe } from "@/components/proof/garment-wipe";
@@ -17,6 +18,7 @@ import { pictureCaption } from "@/lib/copy/tryon";
 import { takeFocus } from "@/lib/focus";
 import { rupees } from "@/lib/format";
 import { otherColourLine, pictureOf, previewLine, type Showing } from "@/lib/preview";
+import { storeKey } from "@/lib/session";
 import { isRunning, optionOf, previewOf, receipt, tape } from "@/lib/shopper";
 import { useCommand } from "@/lib/use-command";
 import { useNow } from "@/lib/use-now";
@@ -34,9 +36,12 @@ import { usePreviews } from "./use-previews";
 type ShopperOrder = Schema<"ShopperOrder">;
 
 /** The picture takes what the tape, the colours and the answer leave of the screen, or of the phone in the store. */
-const PICTURE = "h-[clamp(200px,calc(var(--screen)-450px),520px)]";
+const PICTURE = "h-[clamp(130px,calc(var(--screen)-440px),520px)]";
 /** Smaller while a photo is added, so that the fields are in sight. */
 const SMALL_PICTURE = "h-[clamp(160px,calc(var(--screen)*0.3),280px)]";
+
+/* Both links lead away from here, so they are plain ones: a phone need not load what a link of Next.js brings along. */
+/* eslint-disable @next/next/no-html-link-for-pages */
 
 type ShopperPageProps = {
   token: string;
@@ -72,9 +77,28 @@ export function ShopperPage({ token, cacheKey, placement, isOpenedHere = false, 
   }
   if (!error) return <EmptyOrder />;
   return (
-    <ProblemPage error={error} side="shopper">
-      {error.type !== "/problems/not-found" && <Button onClick={reload}>Try again</Button>}
-    </ProblemPage>
+    <>
+      {placement === "page" && (
+        <a href="/" className="mx-4 mt-6 inline-flex min-h-11 items-center no-underline">
+          <Brand />
+        </a>
+      )}
+      <ProblemPage error={error} side="shopper">
+        {error.type !== "/problems/not-found" && <Button onClick={reload}>Try again</Button>}
+      </ProblemPage>
+    </>
+  );
+}
+
+/** Back to the other side for whoever plays both on one device. A real shopper has no key to a store. */
+function ToStore() {
+  const hasStore = useSyncExternalStore(storeKey.subscribe, () => storeKey.get() !== null, () => false);
+  return (
+    hasStore && (
+      <a href="/store" className="inline-flex min-h-11 items-center font-medium underline-offset-4">
+        See what the store sees
+      </a>
+    )
   );
 }
 
@@ -140,7 +164,7 @@ function ReadOrder({ order, error, token, placement, isOpenedHere, reload, repla
   const preview = option ? previewOf(order, option) : "none";
   const tryOnId = option?.tryon?.id;
   const { data: ended, mutate: rereadEnded } = useSWR(
-    tryOnId && (preview === "failed" || preview === "set-aside") ? ["tryon", tryOnId] : null,
+    tryOnId && (preview === "failed" || preview === "set-aside" || preview === "change-photo") ? ["tryon", tryOnId] : null,
     ([, id]) => api.tryOn(token, id),
   );
   const { data: catalog } = useSWR(preview === "making" ? "catalog" : null, api.catalog);
@@ -299,7 +323,7 @@ function ReadOrder({ order, error, token, placement, isOpenedHere, reload, repla
             <PreviewLine
               ref={line}
               caption={pictureCaption(shown)}
-              line={previewLine({ order, option, showing, failure: ended?.error ?? null, arrivals })}
+              line={previewLine({ order, option, showing, ended: ended ?? null, arrivals })}
               other={isOpen ? otherColourLine(order, option, arrivals) : null}
               madeSince={isMaking ? (wait?.since ?? null) : null}
               error={start.error}
@@ -317,7 +341,9 @@ function ReadOrder({ order, error, token, placement, isOpenedHere, reload, repla
                 <div>
                   <Title className="text-screen">{order.first_name}, shall we send it?</Title>
                   <p>
-                    {garment} · <span className="whitespace-nowrap">{atTheDoor}</span>
+                    {garment}
+                    <br />
+                    {atTheDoor}
                   </p>
                 </div>
                 {order.options.length > 1 && (
@@ -346,6 +372,7 @@ function ReadOrder({ order, error, token, placement, isOpenedHere, reload, repla
               <DeletePhoto photo={order.photo} onDelete={deletePhoto}>
                 Delete my photo now
               </DeletePhoto>
+              {placement === "page" && <ToStore />}
             </Receipt>
           )}
           <OrderFacts Title={Section} order={order} hasMotionToggle={placement === "page"} onDeletePhoto={deletePhoto} />

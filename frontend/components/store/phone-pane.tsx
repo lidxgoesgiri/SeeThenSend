@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { useSWRConfig } from "swr";
 import { DialogHome } from "@/components/confirm-dialog";
 import { ShopperPage } from "@/components/shopper/shopper-page";
+import { buttonVariants } from "@/components/ui/button";
 import type { Schema } from "@/lib/api/client";
 import { firstName } from "@/lib/copy/orders";
 import { play } from "@/lib/motion/play";
@@ -45,7 +46,7 @@ export function PhonePane({ order, message, onChange }: PhonePaneProps) {
         // The room that a real phone keeps free for its home bar goes to the picture.
         className="h-(--pane) border border-ink bg-ground [--screen:calc(var(--pane)+14px)] [contain:layout_paint] xl:sticky xl:top-6"
       >
-        <div className="h-full overflow-y-auto overscroll-contain [scrollbar-width:none]">
+        <div className="h-full overflow-y-auto overscroll-contain [scrollbar-width:thin]">
           {shows === "page" ? (
             <DialogHome value={phone}>
               <ShopperPage
@@ -116,13 +117,11 @@ function Bubble({ message: { text, shopper_url }, isNew, onOpen }: BubbleProps) 
       className="relative mx-4 my-5 max-w-[88%] origin-bottom-left bg-paper px-4 py-3.5"
     >
       {before}
-      <button
-        type="button"
-        onClick={onOpen}
-        className="block min-h-11 w-full truncate text-left font-bold underline underline-offset-4"
-      >
-        <span className="sr-only">Open the link </span>
-        {shopper_url}
+      <button type="button" onClick={onOpen} className="my-1.5 grid w-full justify-items-start gap-2">
+        <span aria-hidden className="max-w-full truncate font-bold underline underline-offset-4">
+          {shopper_url}
+        </span>
+        <span className={buttonVariants({ size: "small" })}>Open the link</span>
       </button>
       {after}
       <span className="absolute top-full left-0 h-3 w-4 bg-paper [clip-path:polygon(0_0,100%_0,0_100%)]" />

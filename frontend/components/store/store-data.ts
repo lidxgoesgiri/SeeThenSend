@@ -3,16 +3,12 @@ import useSWR, { useSWRConfig } from "swr";
 import useSWRImmutable from "swr/immutable";
 import { api, type ApiError, type Schema } from "@/lib/api/client";
 import { load } from "@/lib/picture";
-import { tokenStore } from "@/lib/session";
 import { awaitsAnswer, stateOf } from "@/lib/store";
 import { pause } from "@/lib/utils";
 
 type Order = Schema<"Order">;
 type OrderDetail = Schema<"OrderDetail">;
 type Message = Schema<"Message">;
-
-/** Where this device keeps the key of its demo store. */
-export const storeKey = tokenStore("workspace");
 
 /** Empty until the browser has looked whether there is a key. Nothing is read before that. */
 export const StoreToken = createContext("");

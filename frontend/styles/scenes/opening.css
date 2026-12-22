@@ -82,7 +82,8 @@
           rotate: y calc(var(--a) * (1 - 2 * var(--odd)));
           animation-name: piece-unfolds;
           animation-timing-function: var(--fold);
-          animation-range: contain 0% contain 100%;
+          /* It opens while the stage still stands up, so there is never an empty stage, and is read before it leaves. */
+          animation-range: entry 72% contain 88%;
         }
         .opening .piece .shade {
           opacity: calc(sin(var(--a)) * (0.16 + 0.44 * var(--odd)));

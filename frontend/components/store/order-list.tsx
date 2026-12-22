@@ -72,7 +72,8 @@ export function OrderList({ Title, titleRef, orders, tab, openId, shownId, class
 
 /** As long as the sentence every new store starts with, so that nothing below it moves when it arrives. */
 const TYPICAL = summaryText({
-  answer_rate: 0.4,
+  messages_sent: 5,
+  answered: 2,
   median_minutes_to_answer: 18,
   dispatches_avoided: 1,
   avoided_cost_inr: 160,

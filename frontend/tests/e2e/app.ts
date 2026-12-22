@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test as base, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test as base, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { ApiRequest, Schema } from "../../lib/api/client";
 import { respond } from "../../lib/api/fixtures";
 
@@ -121,13 +121,22 @@ export async function barriers(page: Page) {
     .map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join(" ")}`);
 }
 
-/** Everything that sticks out sideways: of the screen, or of the box it stands in. */
+/** What goes on beside the picture in its frame: the studio, the ground of a garment's photo, or nothing of either. */
+export const groundOf = (picture: Locator) =>
+  picture.evaluate((image) => {
+    const { backgroundImage, backgroundColor } = getComputedStyle(image.parentElement ?? image);
+    if (backgroundImage.includes("gradient")) return "studio";
+    return backgroundColor === "rgb(240, 239, 235)" ? "cloth" : "neither";
+  });
+
+/** Everything that sticks out sideways: of the screen, or of the box it stands in. A frame may cut its picture. */
 export const sidewaysOverflow = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll("main *")]
       .filter((element) => {
         const { left, right, width } = element.getBoundingClientRect();
         const isFull = element.scrollWidth > element.clientWidth + 1 && getComputedStyle(element).overflowX === "visible";
+        if (element.matches("img") && getComputedStyle(element.parentElement!).overflowX === "hidden") return false;
         return width > 1 && (left < -0.5 || right > innerWidth + 0.5 || (element.clientWidth > 0 && isFull));
       })
       .map((element) => element.outerHTML.slice(0, 120)),

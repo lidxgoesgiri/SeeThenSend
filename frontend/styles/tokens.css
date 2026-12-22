@@ -14,6 +14,14 @@
     --hold: #ff2e88; /* still waiting. Text on it is always ink: 5.59 */
     --danger: #b3141d; /* 6.92, 6.29 */
 
+    /* What the garment photos lie on, and the studio behind the recorded try-ons: the colours at the left and at the right
+       edge of the picture, from the wall down to the floor. tests/unit/studio.test.ts holds them against the pictures. */
+    --cloth: #f0efeb;
+    --model-left: #c9cbca, #d3d5d6 23%, #d3d6d8 37%, #ced1d3 64%, #d3d5d4 73%, #c9cbcb 81%, #d4d7da 91%, #dadede;
+    --model-right: #c4c8c6, #cacccf 28%, #c8cbca 39%, #b4b6b2 76%, #babbb9 82%, #c1c4c5 84%, #cdd0d1 89%, #d1d3d3;
+    --sample-left: #c6c8c8, #ced0d2 14%, #d2d4d5 36%, #cdcfd1 62%, #d1d2d4 74%, #c7c8c8 82%, #d5d8da 96%, #d8d9d9;
+    --sample-right: #c1c3c2, #cacccc 24%, #c5c7c4 40%, #b6b7b2 57%, #acada8 76%, #b1b2ad 82%, #c9cacb 91%, #cdcfce;
+
     --page: clamp(16px, 4vw, 56px);
     --side: max(var(--page), calc(50% - 700px)); /* the same, with no line longer than 1400 px */
     --section: clamp(64px, 8vw, 112px);

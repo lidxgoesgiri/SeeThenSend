@@ -12,6 +12,7 @@ const row = (page: Page, name: RegExp) => page.getByRole("region", { name: "Orde
 const rowsMoved = (moves: () => Promise<Move[]>) =>
   expect.poll(async () => movesOf(await moves(), "row").length).toBeGreaterThan(1);
 const atOnce = (moves: Move[], slot: string) => new Set(movesOf(moves, slot).map(String));
+const at = (moves: Move[], slot: string) => moves.find((move) => move.slot === slot)?.at ?? NaN;
 
 test("the message rises out of its envelope and then arrives on the phone; opened, it pulls the tape", async ({ page, request }) => {
   const moves = await recordMoves(page);
@@ -31,6 +32,7 @@ test("the message rises out of its envelope and then arrives on the phone; opene
   expect(movesOf(made, "bubble")).toEqual([[450, 380]]);
   expect(atOnce(made, "row")).toEqual(new Set(["320,0"]));
   expect(movesOf(made, "bar"), "carried along by its row").toEqual([]);
+  expect(at(made, "row") - at(made, "status"), "the list follows the order").toBeGreaterThan(160);
   await comesToRest(page);
 
   const before = made.length;
@@ -70,8 +72,8 @@ test("the answer moves the phone first and then the store; a reload shows both l
   expect(movesOf(made, "log-text")).toEqual([[220, 160], [220, 240]]);
   expect(atOnce(made, "row")).toEqual(new Set(["320,0"]));
   expect(movesOf(made, "letter")).toEqual([]);
-  const at = (slot: string) => made.find((move) => move.slot === slot)?.at ?? NaN;
-  expect(at("status") - at("tape"), "the cause is seen before its effect").toBeGreaterThanOrEqual(120);
+  expect(at(made, "status") - at(made, "tape"), "the cause is seen before its effect").toBeGreaterThanOrEqual(120);
+  expect(at(made, "row") - at(made, "status"), "the list follows the order").toBeGreaterThan(160);
   await comesToRest(page);
 
   await page.reload();
@@ -104,8 +106,8 @@ test("an order opens while the list is still moving", async ({ page, request }) 
   await browser.send("Animation.setPlaybackRate", { playbackRate: 0.05 });
   await prepare(page).click();
   await expect(row(page, /Waiting for Ritu/)).toBeVisible();
-  // It is on its way, so this does not wait until it stands still.
-  await row(page, /Priya/).click({ force: true });
+  // By keyboard: the row that is on its way may be passing over the others.
+  await row(page, /Priya/).press("Enter");
   await expect(phone(page).getByRole("heading", { name: "Priya, shall we send it?" })).toBeVisible();
 });
 

@@ -29,41 +29,69 @@
         .how .card {
           animation-name: frame-opens;
           animation-timing-function: var(--turn);
-          animation-range: cover 13.8% cover 29.3%;
+          animation-range: cover 5% cover 14%;
         }
         .how .in-colour {
           animation-name: appears;
-          animation-range: cover 29.3% cover 44.8%;
+          animation-range: cover 20% cover 28%;
         }
         .how [data-slot="edge"] {
           animation-name: proof-line-settles, disappears;
           animation-timing-function: var(--settle), linear;
           animation-fill-mode: both, forwards;
-          animation-range: cover 44.8% cover 55.7%, cover 63% cover 66%;
+          animation-range: cover 38% cover 45%, cover 56% cover 59%;
         }
         .how .tag {
           animation-name: label-comes-up;
           animation-timing-function: var(--settle);
-          animation-range: cover 48% cover 55%;
+          animation-range: cover 39% cover 45%;
         }
         .how .turns {
           animation-name: label-turns-over;
           animation-timing-function: var(--turn);
-          animation-range: cover 60% cover 67%;
+          animation-range: cover 54% cover 60%;
         }
         .how .near {
+          transform-origin: 50% 0;
           animation-name: steps-back;
           animation-timing-function: var(--rise);
-          animation-range: cover 60.3% cover 75.9%;
+          animation-range: cover 54% cover 66%;
         }
         .how [data-slot="edge"] + span {
           animation-name: appears;
-          animation-range: cover 63% cover 66%;
+          animation-range: cover 56% cover 59%;
         }
         .how .seal {
           animation-name: tape-is-pulled;
           animation-timing-function: var(--turn);
-          animation-range: cover 69% cover 76%;
+          animation-range: cover 59% cover 65%;
+        }
+        /* Next to the picture a step is read in the middle of the screen, and not only below it as on a phone. */
+        @media (min-width: 768px) {
+          .how .card {
+            animation-range: cover 13.8% cover 29.3%;
+          }
+          .how .in-colour {
+            animation-range: cover 29.3% cover 44.8%;
+          }
+          .how [data-slot="edge"] {
+            animation-range: cover 43% cover 49%, cover 64% cover 67%;
+          }
+          .how .tag {
+            animation-range: cover 43% cover 49%;
+          }
+          .how .turns {
+            animation-range: cover 62% cover 68%;
+          }
+          .how .near {
+            animation-range: cover 60.3% cover 75.9%;
+          }
+          .how [data-slot="edge"] + span {
+            animation-range: cover 64% cover 67%;
+          }
+          .how .seal {
+            animation-range: cover 69% cover 76%;
+          }
         }
       }
     }
@@ -75,9 +103,10 @@
     scale: 1 0;
   }
 }
+/* From the top, as the picture steps back too: at no moment is the head out of it. */
 @keyframes frame-opens {
   from {
-    clip-path: inset(28% 22%);
+    clip-path: inset(0 22% 56%);
   }
   to {
     clip-path: inset(0);

@@ -6,7 +6,7 @@ function pictureProblem({ name, data }: HomePicture): string | null {
   // Both labels end like this: "trainedAlgorithmicMedia" and the try-on service's "compositeWithTrainedAlgorithmicMedia".
   if (!data.includes("rainedAlgorithmicMedia")) return `${name} does not say that it was made by AI.`;
   // This one opens the page. Up to 75 kB a slow phone has it within 2.5 seconds.
-  const limit = name === "kurta-teal-worn.jpg" ? 75 : 150;
+  const limit = name === "kurta-maroon-worn.jpg" ? 75 : 150;
   return data.length > limit * 1000 ? `${name} is larger than ${limit} kB.` : null;
 }
 

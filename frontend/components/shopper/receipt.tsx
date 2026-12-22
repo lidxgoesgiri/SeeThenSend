@@ -19,14 +19,16 @@ export function Receipt({ stamp, text, isFresh, children }: ReceiptProps) {
   const mark = useRef<HTMLSpanElement>(null);
 
   useLayoutEffect(() => {
-    if (isFresh && mark.current) dropStamp(mark.current, paper.current, 220);
+    // Not from as high up as elsewhere: it would cover the words below it.
+    const from = "scale(1.6) rotate(-12deg)";
+    if (isFresh && mark.current) dropStamp(mark.current, paper.current, { delay: 220, from });
   }, [isFresh]);
 
   return (
     <div
       ref={paper}
       data-slot="receipt"
-      className="grid grid-cols-1 justify-items-start gap-3 border-t border-hairline bg-paper px-4 py-4"
+      className="grid grid-cols-1 justify-items-start gap-3 border-t border-hairline bg-paper px-4 py-4 empty:hidden"
     >
       {stamp && (
         <span ref={mark} data-slot="stamp" className={cn(labelOf(stamp.look), "origin-[20%_50%]")}>

@@ -96,6 +96,52 @@ const animations = (page: Page) =>
 
 const bars = (page: Page) => page.locator(".measured .bar");
 
+/** For how many pixels of scrolling a step can be read from start to end while the picture is done telling it. */
+const toldTogether = (page: Page) =>
+  page.evaluate(async () => {
+    const steps = [...document.querySelectorAll(".how .step")];
+    const part = (selector: string) => getComputedStyle(document.querySelector(`.how ${selector}`)!);
+    const isIn = (value: number) => value > 0.99;
+    const told = {
+      colour: () => isIn(Number(part(".in-colour").opacity)),
+      waiting: () => isIn(Number(part(".tag").opacity)) && /-180deg/.test(part(".turns").rotate),
+      released: () => !/[1-9]/.test(part(".seal").clipPath),
+    };
+    const isRead = (step: Element) =>
+      [...step.querySelectorAll("h3, p")].every((text) => {
+        const { x, top, bottom } = text.getBoundingClientRect();
+        return [top + 2, bottom - 2].every((y) => y > 0 && y < innerHeight && text.contains(document.elementFromPoint(x + 4, y)));
+      });
+    const list = document.querySelector(".how .steps")!;
+    const from = list.getBoundingClientRect().top + scrollY - innerHeight;
+    const pixels = { colour: 0, waiting: 0, released: 0 };
+    const early: string[] = [];
+    const every = 20;
+    for (let y = from; y < from + list.clientHeight + innerHeight; y += every) {
+      scrollTo({ top: y, behavior: "instant" });
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      (["colour", "waiting", "released"] as const).forEach((what, i) => {
+        if (!told[what]()) return;
+        if (isRead(steps[i + 1]!)) pixels[what] += every;
+        else if (steps[i + 1]!.getBoundingClientRect().top > innerHeight) early.push(`${what} at ${Math.round(y)}`);
+      });
+    }
+    return { pixels, early };
+  });
+
+/** Moves the page until this stands in the middle of the screen. */
+const readAt = (page: Page, selector: string) =>
+  page.locator(selector).evaluate(async (element) => {
+    scrollBy({ top: element.getBoundingClientRect().top - innerHeight / 2, behavior: "instant" });
+    await new Promise((done) => setTimeout(done, 150));
+  });
+
+/** The bar with the switch is there again as soon as somebody scrolls up. */
+const turnRound = async (page: Page) => {
+  await page.evaluate(() => scrollBy({ top: -40, behavior: "instant" }));
+  await expect.poll(() => page.getByRole("banner").evaluate((bar) => bar.getBoundingClientRect().top)).toBe(0);
+};
+
 test.describe("on a device without a wish", () => {
   test.use({ contextOptions: { reducedMotion: "no-preference" } });
 
@@ -127,8 +173,118 @@ test.describe("on a device without a wish", () => {
     const moved = await page.evaluate(() => [...(window as unknown as { moved: Map<Element, string[]> }).moved.values()]);
     expect(moved.filter((names) => names.length > 1)).toEqual([]);
     expect(new Set(moved.flat())).toEqual(new Set(["rise", "lift", "unfold", "crease"]));
-    await expect(page.locator("[data-enter]")).toHaveCount(await page.locator("[data-enter=in]").count());
+    await expect(page.locator("[data-enter=waiting]")).toHaveCount(0);
   });
+
+  for (const size of [...SIZES, { width: 360, height: 640 }]) {
+    test(`the picture tells the step that is being read at ${size.width} px`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.goto("/");
+      const { pixels, early } = await toldTogether(page);
+      expect(early).toEqual([]);
+      for (const [what, together] of Object.entries(pixels)) expect.soft(together, what).toBeGreaterThanOrEqual(80);
+      expect(pixels.waiting, "that the parcel waits is what this is about").toBeGreaterThanOrEqual(120);
+    });
+  }
+
+  for (const size of SIZES) {
+    test(`the stage is never empty and the picture never without a head at ${size.width} px`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.goto("/");
+      const { unfolded, cuts } = await page.evaluate(async () => {
+        const goTo = async (y: number) => {
+          scrollTo({ top: y, behavior: "instant" });
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        };
+        const topOf = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().top + scrollY;
+        const area = ({ width, height }: DOMRect) => width * height;
+        await goTo(topOf(".opening .second"));
+        const pieces = [...document.querySelectorAll(".opening .piece")];
+        const seen = pieces.reduce((sum, piece) => sum + area(piece.getBoundingClientRect()), 0);
+        const unfolded = seen / area(pieces[0]!.parentElement!.getBoundingClientRect());
+
+        const cuts = new Set<string>();
+        const from = topOf(".how .steps") - innerHeight;
+        for (let y = from; y < from + 2 * innerHeight; y += 40) {
+          await goTo(y);
+          cuts.add(getComputedStyle(document.querySelector(".how .card")!).clipPath);
+        }
+        return { unfolded, cuts: [...cuts] };
+      });
+      expect(unfolded, "the leaflet opens while the stage stands up").toBeGreaterThan(0.3);
+      expect(cuts.length).toBeGreaterThan(3);
+      expect(cuts.filter((cut) => !/^(none|inset\(0)/.test(cut)), "the frame opens from the top").toEqual([]);
+    });
+  }
+
+  test("what came in does not come in again when the keys leave it, or when motion is switched on again", async ({ page }) => {
+    await page.goto("/");
+    await expect(bars(page)).toHaveCount(5);
+    await walk(page);
+    await readAt(page, "#faq details:nth-of-type(3)");
+    await expect.poll(async () => page.evaluate(() => document.getAnimations().filter((move) => move instanceof CSSAnimation && move.timeline instanceof DocumentTimeline).length)).toBe(0);
+    await page.evaluate(() => {
+      const again: string[] = [];
+      Object.assign(window, { again });
+      addEventListener("animationstart", ({ animationName, target }) => again.push(`${animationName} ${(target as Element).textContent?.slice(0, 20)}`));
+    });
+    await page.locator("#faq summary").first().focus();
+    for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
+    const motion = page.getByRole("switch", { name: "Motion" }).first();
+    await motion.click();
+    await motion.click();
+    await page.waitForTimeout(200);
+    const again = await page.evaluate(() => (window as unknown as { again: string[] }).again);
+    expect(again.filter((name) => /^(unfold|crease)/.test(name))).toEqual([]);
+  });
+
+  test("whoever switches motion off in the middle of the page goes on reading where they were", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await expect(bars(page)).toHaveCount(5);
+    const motion = page.getByRole("switch", { name: "Motion" }).first();
+    for (const place of ["#how .step:nth-child(3) h3", "#worn h2", "#wont li:nth-child(3)", "#meas h2", "#faq h2"]) {
+      await readAt(page, place);
+      await turnRound(page);
+      const top = () => page.locator(place).evaluate((element) => element.getBoundingClientRect().top);
+      const before = await top();
+      for (const next of ["off", "on"]) {
+        await motion.click();
+        await page.waitForTimeout(120);
+        expect.soft(Math.abs((await top()) - before), `${place}, switched ${next}`).toBeLessThan(24);
+      }
+    }
+  });
+
+  for (const size of [...SIZES, { width: 1366, height: 650 }]) {
+    test(`the bar that comes back leaves the picture alone at ${size.width} px`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.goto("/");
+      await readAt(page, "#how .step:nth-child(3) h3");
+      await turnRound(page);
+      const { bottom } = await page.getByRole("banner").evaluate((it) => it.getBoundingClientRect().toJSON());
+      expect(await page.locator(".how [data-slot=proof]").evaluate((it) => it.getBoundingClientRect().top)).toBeGreaterThanOrEqual(bottom);
+    });
+  }
+
+  for (const width of [1024, 1180]) {
+    test(`no sentence leaves the screen on its way at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/");
+      const furthest = await page.evaluate(async () => {
+        let right = 0;
+        const section = document.querySelector("#wont")!;
+        const from = section.getBoundingClientRect().top + scrollY - innerHeight;
+        for (let y = from; y < from + section.clientHeight + innerHeight; y += 40) {
+          scrollTo({ top: y, behavior: "instant" });
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          for (const truth of section.querySelectorAll(".truth")) right = Math.max(right, truth.getBoundingClientRect().right);
+        }
+        return right;
+      });
+      expect(furthest).toBeLessThan(width + 1);
+    });
+  }
 
   test("the wheel of a mouse glides", async ({ page }) => {
     await page.goto("/");
@@ -189,7 +345,7 @@ test.describe("on a device without a wish", () => {
             const focused = document.activeElement;
             if (!focused || focused === document.body) return null;
             await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-            // The bar of a phone needs a moment to come back.
+            // The bar needs a moment to come back.
             await Promise.all(document.querySelector("header")!.getAnimations().map(({ finished }) => finished));
             const target = focused.closest("label") ?? focused;
             const { x, y, width, height } = target.getBoundingClientRect();

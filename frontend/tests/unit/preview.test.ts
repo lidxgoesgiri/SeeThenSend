@@ -11,17 +11,19 @@ const look = (state: string, colour = "plum") => {
   return { order, option };
 };
 const ready = (variantId: string): Arrival => ({ variantId, isReady: true, isWrapped: true });
-const failure = (action: "retry" | "new_photo" | "none"): Schema<"TryOn">["error"] => ({
-  code: "engine-failed",
-  message: "From the server.",
-  action,
+type Ended = Pick<Schema<"TryOn">, "elapsed_ms" | "verdict" | "error">;
+const made = (verdict: Ended["verdict"]): Ended => ({ elapsed_ms: 21_700, verdict, error: null });
+const failure = (action: "retry" | "new_photo" | "none"): Ended => ({
+  elapsed_ms: 21_700,
+  verdict: null,
+  error: { code: "engine-failed", message: "From the server.", action },
 });
 
 const nothing: PreviewLine = { button: null, news: "", isOnlySpoken: false, details: "", link: null };
 const line = (
   { order, option }: ReturnType<typeof look>,
-  more: { showing?: Showing; failure?: Schema<"TryOn">["error"]; arrivals?: Arrival[] } = {},
-) => previewLine({ order, option, showing: "best", failure: null, arrivals: [], ...more });
+  more: { showing?: Showing; ended?: Ended; arrivals?: Arrival[] } = {},
+) => previewLine({ order, option, showing: "best", ended: null, arrivals: [], ...more });
 
 describe("the line under the picture", () => {
   test("before there is a photo it offers one thing", () => {
@@ -51,6 +53,13 @@ describe("the line under the picture", () => {
     });
   });
 
+  test("a finished preview says how long it took, and that its colour was checked", () => {
+    const details = (verdict: Ended["verdict"]) => line(look("tried"), { ended: made(verdict) }).details;
+    expect(details("match")).toBe("Made in 22 s. The colour matches the garment photo.");
+    // Its caption already says that nobody could check it.
+    expect(details("unmeasured")).toBe("Made in 22 s.");
+  });
+
   test("a preview in the wrong colour is explained and can be shown and hidden again", () => {
     const shifted = line(look("shifted"), { arrivals: [ready("pullover-plum")] });
     expect(shifted.news).toBe("Your preview came out in the wrong colour, so we're not using it.");
@@ -65,7 +74,7 @@ describe("the line under the picture", () => {
     ["new_photo", "That photo didn't work.", { does: "change-photo", text: "Choose another photo" }],
     ["none", "We can't make this preview.", null],
   ] as const)("a failure that asks for %s says what to do", (action, news, button) => {
-    expect(line(look("retry"), { failure: failure(action) })).toEqual({
+    expect(line(look("retry"), { ended: failure(action) })).toEqual({
       ...nothing,
       button,
       news,
@@ -80,7 +89,7 @@ describe("the line under the picture", () => {
   test("a failure that nobody can repair any more says why instead of asking to try again", () => {
     const { order, option } = look("retry");
     const usedUp = { available: false, reason: "order_cap", needs_code: false, remaining: 0 } as const;
-    expect(line({ order: { ...order, live_tryon: usedUp }, option }, { failure: failure("retry") })).toEqual({
+    expect(line({ order: { ...order, live_tryon: usedUp }, option }, { ended: failure("retry") })).toEqual({
       ...nothing,
       news: "The preview didn't finish.",
       details: "You've used the live previews for this order. You can still see it on a model and answer.",

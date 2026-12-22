@@ -49,6 +49,7 @@ const rows = (page: Page, id: string) =>
 test("every part begins with what was found, and says what it comes from", async ({ page }) => {
   await open(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Measurements");
+  await expect(page.getByRole("main")).toContainText("Every try-on is made with the Clothsy AI API.");
   await expect(page.getByRole("main")).toContainText("Last try-on: 22 Dec 2026.");
 
   await expect(heading(page, "speed")).toHaveText("Speed. Half were ready in 21 s, 95 of 100 within 38 s.");
@@ -65,8 +66,8 @@ test("every part begins with what was found, and says what it comes from", async
   expect(await rows(page, "colour")).toEqual([
     ["Kept the colour", "30"],
     ["Another colour", "2"],
-    ["Half differ by less than", "3.1"],
-    ["Set aside above", "8.0"],
+    ["Half differ by less than", "3.1 ΔE00"],
+    ["Set aside above", "8.0 ΔE00"],
     ["Could not be measured", "2"],
   ]);
 

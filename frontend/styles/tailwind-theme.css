@@ -7,6 +7,7 @@
   --color-ground: var(--ground);
   --color-paper: var(--paper);
   --color-photo: var(--photo);
+  --color-cloth: var(--cloth);
   --color-ink: var(--ink);
   --color-caption: var(--caption);
   --color-on-dark: var(--on-dark);
@@ -19,7 +20,7 @@
   --font-sans: var(--font-schibsted), Arial, sans-serif;
 
   --text-*: initial;
-  --text-display: clamp(2.5rem, 5.2vw, 4.75rem);
+  --text-display: clamp(2.5rem, min(7.2vw, 12.5svh), 6.5rem);
   --text-display--line-height: 1;
   --text-display--letter-spacing: -0.045em;
   --text-display--font-weight: 800;

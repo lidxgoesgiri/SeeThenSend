@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { Schema } from "@/lib/api/client";
-import { play } from "@/lib/motion/play";
+import { motionIsOn, play } from "@/lib/motion/play";
 import { isSamePicture } from "@/lib/picture";
+import { cn, pause } from "@/lib/utils";
 import { Picture } from "./picture";
 
 type Shown = Pick<Schema<"Picture">, "kind" | "image">;
@@ -63,21 +64,39 @@ type SheetProps = {
 function Sheet({ picture: { kind, image }, isSecondTry, isOnTop, onCovered, onError }: SheetProps) {
   const sheet = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLSpanElement>(null);
+  const [isReady, setReady] = useState(!isOnTop);
   const covered = useEffectEvent(onCovered);
+
+  // Empty, it would wipe away the picture that is there. One that takes long comes all the same.
+  useEffect(() => {
+    if (isReady) return;
+    let isHere = true;
+    const loaded = sheet.current?.querySelector("img")?.decode().catch(() => undefined);
+    void Promise.race([loaded, pause(400)]).then(() => {
+      if (!isHere) return;
+      setReady(true);
+      // Without a sweep the picture under it is gone at once.
+      if (!motionIsOn()) covered();
+    });
+    return () => {
+      isHere = false;
+    };
+  }, [isReady]);
 
   // Only when it is laid down. That it later becomes the lowest one is no reason to move again.
   useLayoutEffect(() => {
-    if (!line.current) return;
+    if (!isReady || !line.current) return;
     void play(line.current, sweep(2), { duration: 420, curve: "fold" });
     void play(sheet.current, sweep(0), { duration: 420, curve: "fold" }).then((last) => last && covered());
-  }, []);
+  }, [isReady]);
+  const hidden = !isReady && "invisible";
 
   return (
     <>
-      {isOnTop && <span ref={line} data-slot="wipe-line" className="absolute inset-0 bg-paper" />}
-      <div ref={sheet} data-slot="wipe" className="absolute inset-0 bg-photo">
+      {isOnTop && <span ref={line} data-slot="wipe-line" className={cn("absolute inset-0 bg-paper", hidden)} />}
+      <div ref={sheet} data-slot="wipe" className={cn("absolute inset-0 bg-photo", hidden)}>
         {/* A new element loads again, even from the same address. */}
-        <Picture key={String(isSecondTry)} image={image} isOnModel={kind === "on_model"} onError={onError} />
+        <Picture key={String(isSecondTry)} image={image} kind={kind} onError={onError} />
       </div>
     </>
   );

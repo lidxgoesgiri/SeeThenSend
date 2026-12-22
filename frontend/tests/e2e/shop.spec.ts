@@ -4,6 +4,7 @@ import {
   comesToRest,
   expect,
   fillStore,
+  groundOf,
   movesOf,
   openAt,
   recordMoves,
@@ -42,13 +43,14 @@ test.describe("placing an order", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Festive cotton kurta in Maroon");
     const order = page.getByRole("region", { name: "Order 1007" });
-    await expect(order.locator("[data-slot=status]")).toHaveText("Send the message");
+    await expect(order.locator("[data-slot=status]")).toHaveText("Message not sent");
     await expect(page.getByRole("region", { name: "Orders", exact: true }).locator("li:has(img)")).toHaveCount(7);
   });
 
   test("an order that is not held goes straight out, and says why", async ({ page, request }) => {
     const store = await openAt(page, request, "/shop");
     await payment(page, "Paid online").check();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Place a paid order and watch it go straight out.");
     await buy(page, "Teal").click();
     await expect(kurta(page).getByRole("link")).toHaveText("Order 1007 goes straight out. It was paid online. Open it");
 
@@ -59,7 +61,10 @@ test.describe("placing an order", () => {
     const tape = tee(page).getByRole("link");
     await expect(tape).toHaveText("Order 1008 goes straight out. It is below your hold limit. Open it");
     await tape.click();
-    await expect(page.getByRole("region", { name: "Order 1008" }).locator("[data-slot=status]")).toHaveText("Not held");
+    const order = page.getByRole("region", { name: "Order 1008" });
+    await expect(order.locator("[data-slot=status]")).toHaveText("Not held");
+    await expect(order.getByRole("list", { name: "What happened" })).toContainText("Not held");
+    await expect(order.getByRole("list", { name: "What happened" })).not.toContainText("Released");
   });
 
   test("another colour or payment brings the button back", async ({ page, request }) => {
@@ -135,6 +140,7 @@ test.describe("looking at a garment", () => {
     await expect(picture).toHaveAttribute("alt", "AI-generated picture: festive cotton kurta in maroon");
     await expect(caption).toHaveText("AI-generated picture.");
     await expect(tee(page).getByRole("img")).toHaveAttribute("alt", "AI-generated picture: everyday crew tee in rust");
+    expect(await groundOf(tee(page).getByRole("img"))).toBe("cloth");
   });
 
   test("nobody is promised a model that was never recorded", async ({ page, request }) => {
@@ -200,6 +206,38 @@ test.describe("what moves", () => {
     expect(movesOf(await moves(), "tape")).toEqual([[420, 0]]);
     await comesToRest(page);
   });
+
+  for (const [what, wait, isWaitedFor] of [["a picture on its way is waited for", 250, true], ["but not for long", 2500, false]] as const) {
+    test(`${what}, before it sweeps over the one that is there`, async ({ page, request }) => {
+      await openAt(page, request, "/shop");
+      await expect(buy(page, "Teal")).toBeVisible();
+      await comesToRest(page);
+      await page.route("**/images/*model*", async (route) => {
+        await new Promise((done) => setTimeout(done, wait));
+        await route.continue();
+      });
+      await page.evaluate(() => {
+        const empty: number[] = [];
+        Object.assign(window, { empty });
+        (function look(now) {
+          const sheets = [...document.querySelectorAll("[data-slot=wipe]")].filter((sheet) => sheet.checkVisibility({ visibilityProperty: true }));
+          if (sheets.some((sheet) => !sheet.querySelector("img")?.naturalWidth)) empty.push(now);
+          requestAnimationFrame(look);
+        })(0);
+      });
+      const pressed = Date.now();
+      await kurta(page).getByRole("button", { name: "See it on a model" }).click();
+      const seen = () => page.evaluate(() => (window as unknown as { empty: number[] }).empty.length);
+      if (isWaitedFor) {
+        await expect(kurta(page).getByRole("img", { name: /a model wearing/ })).toBeVisible();
+        await expect(kurta(page).getByRole("img")).toHaveCount(1);
+        expect(await seen()).toBe(0);
+      } else {
+        await expect.poll(seen).toBeGreaterThan(0);
+        expect(Date.now() - pressed).toBeLessThan(1500);
+      }
+    });
+  }
 });
 
 test.describe("on every screen", () => {

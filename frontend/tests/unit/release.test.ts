@@ -25,7 +25,7 @@ test("the pictures of the home page must be the real ones and still say that AI 
   expect(problems(picture("tee-rust.jpg", "PLACEHOLDER"))).toEqual(["tee-rust.jpg is a drawn stand-in."]);
   expect(problems(picture("tee-rust.jpg", ""))).toEqual(["tee-rust.jpg does not say that it was made by AI."]);
   expect(problems(picture("tee-rust.jpg", MADE_BY_AI, 150_001))).toEqual(["tee-rust.jpg is larger than 150 kB."]);
-  expect(problems(picture("kurta-teal-worn.jpg", MADE_BY_AI, 75_000))).toEqual(["kurta-teal-worn.jpg is larger than 75 kB."]);
+  expect(problems(picture("kurta-maroon-worn.jpg", MADE_BY_AI, 75_000))).toEqual(["kurta-maroon-worn.jpg is larger than 75 kB."]);
 });
 
 test("the pictures in the repository may go out", () => {

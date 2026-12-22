@@ -4,9 +4,9 @@ import { ProblemNotice } from "@/components/problem-notice";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api/client";
 import { focusMain } from "@/lib/focus";
+import { storeKey } from "@/lib/session";
 import { orderIn } from "@/lib/store";
 import { useCommand } from "@/lib/use-command";
-import { storeKey } from "./store-data";
 
 type StartStoreProps = { children: string };
 

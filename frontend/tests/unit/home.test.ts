@@ -38,7 +38,7 @@ test("the example order reads like the ones in the store", () => {
   expect(storeStatus({ ...answered, customer, message_sent_at: "sent" }).text).toBe("Neha said send");
   expect(receipt(answered)).toEqual({
     title: "Thanks, Neha.",
-    stamp: { look: "sent", text: "Sent in Teal" },
+    stamp: { look: "sent", text: "Sent in Maroon" },
     text: "Loom & Lane has your answer. You pay ₹1,299 at the door.",
   });
 });

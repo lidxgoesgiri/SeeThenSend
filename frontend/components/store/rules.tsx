@@ -195,7 +195,7 @@ function AmountRule({ id, before, after, hint, most, value, onWrite, isRefused }
                 value={value}
                 onChange={(event) => onWrite(event.currentTarget.value)}
                 aria-invalid={isRefused}
-                className="absolute inset-0 w-full bg-transparent outline-none"
+                className="absolute inset-0 w-full bg-transparent p-0 outline-none"
                 {...(notes && { "aria-describedby": notes })}
               />
             </span>

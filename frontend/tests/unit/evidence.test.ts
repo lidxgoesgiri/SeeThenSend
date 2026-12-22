@@ -15,16 +15,16 @@ test("the measurements in words, with the number of runs behind them", () => {
   expect(rows()).toEqual([
     ["Fastest", "12\u00a0s"],
     ["Half ready in", "21\u00a0s"],
-    ["95 of 100 within", "38\u00a0s"],
+    ["Slowest", "61\u00a0s"],
     ["Kept the colour", "30 of 32"],
     ["Did not finish", "2 of 34"],
   ]);
   expect(measures(evidence).map(({ amount }) => amount)).toEqual(["34 runs", "34 runs"]);
 });
 
-test("a bar is as long as its share: of the slowest of the three, or of all runs", () => {
+test("a bar is as long as its share: of the slowest, or of all runs", () => {
   const parts = measures(evidence).flatMap((group) => group.rows.map(({ part }) => Number(part?.toFixed(3))));
-  expect(parts).toEqual([0.305, 0.563, 1, 0.938, 0.059]);
+  expect(parts).toEqual([0.19, 0.351, 1, 0.938, 0.059]);
 });
 
 test("too few runs are not a number", () => {
@@ -64,6 +64,14 @@ test("how long it takes, on one scale up to the slowest", () => {
   expect(found.rows.map(({ part }) => part && Number(part.toFixed(2)))).toEqual([0.19, 0.35, 0.62, 1, undefined]);
 });
 
+test("95 of 100 is not said of fewer than twenty", () => {
+  const some = { n: 19, excluded: 0, p50_ms: 22_000, p95_ms: 22_900, min_ms: 19_400, max_ms: 23_100 };
+  const found = speed({ ...evidence, latency: some });
+  expect(found.finding).toBe("Half were ready in 22\u00a0s, the slowest in 23\u00a0s.");
+  expect(values(found)[2]).toEqual(["95 of 100 within", null]);
+  expect(values(speed({ ...evidence, latency: { ...some, n: 20 } }))[2]).toEqual(["95 of 100 within", "23\u00a0s"]);
+});
+
 test("how well the colour was kept", () => {
   const found = colour(evidence);
   expect(found.finding).toBe("30 of 32 kept the garment's colour.");
@@ -71,8 +79,8 @@ test("how well the colour was kept", () => {
   expect(values(found)).toEqual([
     ["Kept the colour", "30"],
     ["Another colour", "2"],
-    ["Half differ by less than", "3.1"],
-    ["Set aside above", "8.0"],
+    ["Half differ by less than", "3.1\u00a0ΔE00"],
+    ["Set aside above", "8.0\u00a0ΔE00"],
     ["Could not be measured", "1"],
   ]);
 });

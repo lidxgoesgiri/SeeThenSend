@@ -9,7 +9,7 @@ type FlapProps = { side: "first" | "last"; image: Schema<"ImageRef"> };
 const Flap = ({ side, image }: FlapProps) => (
   <div className={`flap ${side}`}>
     <div className="face bg-photo">
-      <Picture image={image} isOnModel loading="lazy" />
+      <Picture image={image} kind="on_model" loading="lazy" />
       <span className="shade" />
     </div>
     <div className="face back bg-ink">

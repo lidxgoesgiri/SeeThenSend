@@ -70,7 +70,7 @@ function BoardAt({ tab }: BoardAtProps) {
             All orders
           </BoardLink>
         )}
-        <DemoGuide />
+        <DemoGuide isOrderOpen={openId !== null} />
       </div>
       <OrderList
         Title={openId ? "h2" : "h1"}
