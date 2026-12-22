@@ -1,4 +1,4 @@
-import { randomInt } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type APIRequestContext, type Page } from "@playwright/test";
 import type { ApiRequest, Schema } from "../../lib/api/client";
@@ -28,15 +28,35 @@ export async function openStore(request: APIRequestContext) {
     },
     get: (path: string) => request.get(`/api/v1${path}`, { headers }),
     post: (path: string, data?: object) => request.post(`/api/v1${path}`, { headers, ...(data && { data }) }),
+    put: (path: string, data: object) => request.put(`/api/v1${path}`, { headers, data }),
   };
 }
 
-/** The same store on its own screen, with one of its orders open when a number is given. */
-export async function openBoard(page: Page, request: APIRequestContext, number?: number) {
+type Store = Awaited<ReturnType<typeof openStore>>;
+
+/** The same store on its own screen, at one of its addresses or with one of its orders open. */
+export async function openAt(page: Page, request: APIRequestContext, place: "/store" | "/store/rules" | "/shop" | number) {
   const store = await openStore(request);
   await page.addInitScript((token) => localStorage.setItem("sts-workspace", token), store.token);
-  await page.goto(number ? `/store/orders/${store.order(number).id}` : "/store");
+  await page.goto(typeof place === "number" ? `/store/orders/${store.order(place).id}` : place);
   return store;
+}
+
+/** The board, with one of the orders open when a number is given. */
+export const openBoard = (page: Page, request: APIRequestContext, number?: number) =>
+  openAt(page, request, number ?? "/store");
+
+/** Orders 1007 to 1050. More does not fit into a demo store. */
+export async function fillStore(store: Store) {
+  const variants = ["kurta-teal", "kurta-maroon", "tee-rust", "tee-forest", "dress-mustard", "dress-cobalt"];
+  const placed = Array.from({ length: 44 }, (_, i) =>
+    store.post("/store/orders", {
+      client_ref: randomUUID(),
+      variant_id: variants[i % variants.length],
+      payment_method: i % 3 ? "cod" : "prepaid",
+    }),
+  );
+  for (const response of await Promise.all(placed)) expect(response.status()).toBe(201);
 }
 
 /** The page of a shopper who has not answered yet: order 1006, a cobalt dress for Ritu, unless told otherwise. */
@@ -68,34 +88,16 @@ export async function answerWithSampleData(page: Page) {
 
 export type Move = { slot: string | null; duration: unknown; delay: unknown; at: number };
 
-/**
- * Call it before the page opens. Afterwards it tells what moved, when, for how long and after which pause. The rows of
- * the order list are moved by the browser itself, in a view transition.
- */
+/** Call it before the page opens. Afterwards it tells what moved, when, for how long and after which pause. */
 export async function recordMoves(page: Page): Promise<() => Promise<Move[]>> {
   await page.addInitScript(() => {
     const moves: Move[] = [];
     Object.assign(window, { moves });
-    // What takes no time is no move: React hides the rows that stay where they are in this way.
-    const record = (slot: string | null, { duration, delay }: { duration?: unknown; delay?: unknown }) => {
-      if (duration) moves.push({ slot, duration, delay, at: performance.now() });
-    };
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (frames, timing) {
-      record(this.getAttribute("data-slot"), typeof timing === "object" ? timing : { duration: timing, delay: 0 });
+      const { duration, delay } = typeof timing === "object" ? timing : { duration: timing, delay: 0 };
+      moves.push({ slot: this.getAttribute("data-slot"), duration, delay, at: performance.now() });
       return animate.call(this, frames, timing);
-    };
-    const start = document.startViewTransition;
-    document.startViewTransition = function (update) {
-      const transition = start.call(this, update);
-      const recordRows = () => {
-        for (const { effect } of document.getAnimations()) {
-          if (!(effect instanceof KeyframeEffect)) continue;
-          if (effect.pseudoElement?.startsWith("::view-transition-group(")) record("row", effect.getTiming());
-        }
-      };
-      transition.ready.then(recordRows, () => {});
-      return transition;
     };
   });
   return () => page.evaluate(() => (window as unknown as { moves: Move[] }).moves);
@@ -119,13 +121,27 @@ export async function barriers(page: Page) {
     .map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join(" ")}`);
 }
 
-/** Everything that sticks out of the screen sideways. */
+/** Everything that sticks out sideways: of the screen, or of the box it stands in. */
 export const sidewaysOverflow = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll("main *")]
       .filter((element) => {
         const { left, right, width } = element.getBoundingClientRect();
-        return width > 1 && (left < -0.5 || right > innerWidth + 0.5);
+        const isFull = element.scrollWidth > element.clientWidth + 1 && getComputedStyle(element).overflowX === "visible";
+        return width > 1 && (left < -0.5 || right > innerWidth + 0.5 || (element.clientWidth > 0 && isFull));
       })
       .map((element) => element.outerHTML.slice(0, 120)),
+  );
+
+/** Everything to press that is smaller than a finger. A choice is as large as the label around it. */
+export const smallTargets = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll("a, button, input, select")]
+      .filter((element) => element.checkVisibility() && !element.matches(".sr-only"))
+      .map((element) => element.closest("label") ?? element)
+      .filter((target) => {
+        const { width, height } = target.getBoundingClientRect();
+        return width < 43.5 || height < 43.5;
+      })
+      .map((target) => target.outerHTML.slice(0, 120)),
   );

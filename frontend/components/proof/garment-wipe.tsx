@@ -19,8 +19,8 @@ const sweep = (ahead: number) => [{ clipPath: slanted(116 - ahead) }, { clipPath
 
 type GarmentWipeProps = {
   image: ImageRef;
-  /** The address of the picture may have run out. Afterwards `image` is the same picture with an address that works. */
-  onStale: () => Promise<unknown>;
+  /** For an address that can run out. Afterwards `image` is the same picture with an address that works. */
+  onStale?: () => Promise<unknown>;
 };
 
 /** Another picture of the garment sweeps over the one that is there. Quick changes simply lie on top of each other. */
@@ -36,7 +36,7 @@ export function GarmentWipe({ image, onStale }: GarmentWipeProps) {
 
   async function renew({ id, address }: Layer) {
     if (address !== "fine") return;
-    await onStale();
+    await onStale?.();
     setLayers((all) => all.map((layer) => (layer.id === id ? { ...layer, address: "broken" } : layer)));
   }
 

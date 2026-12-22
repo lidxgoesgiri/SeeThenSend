@@ -1,15 +1,17 @@
 "use client";
 
-import { useDeferredValue, useId, useLayoutEffect, useRef, ViewTransition, type Ref } from "react";
+import { useId, useLayoutEffect, useRef, type Ref } from "react";
 import { Loading } from "@/components/loading";
 import { Picture } from "@/components/proof/picture";
 import { labelOf } from "@/components/proof/status-tag";
 import type { Schema } from "@/lib/api/client";
 import { firstName, storeStatus } from "@/lib/copy/orders";
+import { summaryText } from "@/lib/copy/summary";
 import { play } from "@/lib/motion/play";
-import { boardAddress, groupOf, inOrder, type Group, type Tab } from "@/lib/store";
+import { boardAddress, groupOf, inOrder, type Tab } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { BoardLink } from "./board-link";
+import { useSummary } from "./store-data";
 
 type Order = Schema<"Order">;
 
@@ -21,10 +23,11 @@ const TABS: { id: Tab; name: string }[] = [
 ];
 
 const NOTHING = {
+  all: "No orders yet.",
   "your-turn": "Nothing needs you right now.",
   waiting: "Nobody is deciding right now.",
   done: "Nothing finished yet.",
-} satisfies Record<Group, string>;
+} satisfies Record<Tab, string>;
 
 const inTab = (orders: Order[], tab: Tab) => (tab === "all" ? orders : orders.filter((order) => groupOf(order) === tab));
 
@@ -43,14 +46,13 @@ type OrderListProps = {
 
 export function OrderList({ Title, titleRef, orders, tab, openId, shownId, className }: OrderListProps) {
   const titleId = useId();
-  // A list that was read again is drawn as a transition, and so its rows move to their new places.
-  const drawn = useDeferredValue(orders);
-  const rows = drawn && inOrder(inTab(drawn, tab));
+  const rows = orders && inOrder(inTab(orders, tab));
   return (
     <section aria-labelledby={titleId} className={cn("@container grid content-start gap-3", className)}>
       <Title id={titleId} ref={titleRef} tabIndex={-1} className="justify-self-start text-screen">
         Orders
       </Title>
+      <Summary orders={orders} />
       <nav aria-label="Which orders" className="flex">
         {TABS.map(({ id, name }) => (
           <BoardLink
@@ -68,31 +70,65 @@ export function OrderList({ Title, titleRef, orders, tab, openId, shownId, class
   );
 }
 
+/** As long as the sentence every new store starts with, so that nothing below it moves when it arrives. */
+const TYPICAL = summaryText({
+  answer_rate: 0.4,
+  median_minutes_to_answer: 18,
+  dispatches_avoided: 1,
+  avoided_cost_inr: 160,
+  rto_cost_inr: 160,
+});
+
+function Summary({ orders }: Pick<OrderListProps, "orders">) {
+  const summary = useSummary(orders);
+  const text = summary ? summaryText(summary) : TYPICAL;
+  return (
+    text && (
+      <p className={cn("text-small", !summary && "invisible")}>
+        {/* A number stays with what it counts. */}
+        {text.replaceAll(/(?<=\d) /g, "\u00a0")} <span className="text-caption">Example data</span>
+      </p>
+    )
+  );
+}
+
 type RowsProps = { rows: Order[]; tab: Tab; shownId: string | null };
 
 function Rows({ rows, tab, shownId }: RowsProps) {
+  const list = useSlides(rows, tab);
   const bar = useBar(shownId);
-  if (rows.length === 0) return tab !== "all" && <p>{NOTHING[tab]}</p>;
+  if (rows.length === 0) return <p>{NOTHING[tab]}</p>;
   const areTryOns = rows.every(({ picture }) => picture.kind !== "garment");
   return (
     <>
       <p className="text-small text-caption">Pictures are AI-generated{areTryOns && " try-ons"}.</p>
-      <ul className="border-t border-hairline">
-        {rows.map((order) => {
-          const isShown = order.id === shownId;
-          return (
-            <ViewTransition
-              key={order.id}
-              default="none"
-              update={{ open: "none", default: isShown ? "row row-shown" : "row" }}
-            >
-              <OrderRow order={order} tab={tab} bar={isShown ? bar : null} />
-            </ViewTransition>
-          );
-        })}
+      <ul ref={list} className="relative border-t border-hairline">
+        {rows.map((order) => (
+          <OrderRow key={order.id} order={order} tab={tab} bar={order.id === shownId ? bar : null} />
+        ))}
       </ul>
     </>
   );
+}
+
+/** Orders that changed places slide to where they stand now. Another tab moves none of them. */
+function useSlides(rows: Order[], tab: Tab) {
+  const list = useRef<HTMLUListElement>(null);
+  const last = useRef<{ tab: Tab; tops: Map<string, number> }>(null);
+
+  useLayoutEffect(() => {
+    const items = [...(list.current?.children ?? [])].filter((item) => item instanceof HTMLElement);
+    const tops = new Map(rows.map(({ id }, place) => [id, items[place]?.offsetTop ?? 0]));
+    const before = last.current?.tab === tab ? last.current.tops : null;
+    last.current = { tab, tops };
+    rows.forEach(({ id }, place) => {
+      const way = (before?.get(id) ?? NaN) - (tops.get(id) ?? NaN);
+      if (!way) return;
+      const slide = [{ transform: `translateY(${way}px)` }, { transform: "none" }];
+      void play(items[place] ?? null, slide, { duration: 320 });
+    });
+  });
+  return list;
 }
 
 /** The bar next to the open order. It is carried along by its row, and it slides over when another order is opened. */
@@ -122,7 +158,8 @@ function OrderRow({ order, tab, bar }: OrderRowProps) {
   const { id, product, current_variant, customer, picture } = order;
   const { look, text } = storeStatus(order);
   return (
-    <li className="relative border-b border-hairline bg-paper">
+    // The order that somebody is working on passes over the others, not behind them.
+    <li data-slot="row" className={cn("relative border-b border-hairline bg-paper", bar !== null && "z-1")}>
       <BoardLink
         href={boardAddress(id, tab)}
         aria-current={bar !== null || undefined}
