@@ -2,10 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["sin1"],
   "functions": {
-    "app/main.py": {
-      "maxDuration": 60,
-      "excludeFiles": "{**/*_test.py,app/conftest.py,app/testkit/**,cmd/**,evidence/**}"
-    }
+    "app/main.py": { "maxDuration": 60 }
   },
   "schedules": {
     "sweep": { "schedule": "*/15 * * * *", "path": "/api/v1/internal/sweep", "requestMethod": "GET" }
