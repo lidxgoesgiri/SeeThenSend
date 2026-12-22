@@ -107,7 +107,7 @@ def test_a_process_that_died_after_the_start_is_finished_by_two_sweeps(sweep, sh
     assert sweep()["advanced"] == 0
 
 
-def test_a_sweep_moves_five_tryons_and_begins_none_when_it_is_late(sweep, store, time, monkeypatch):
+def test_a_sweep_moves_five_tryons_but_only_one_when_it_is_late(sweep, store, time, monkeypatch):
     for _ in range(3):
         shopper = store.shopper(store.place("kurta-teal"))
         shopper.add_photo()
@@ -115,8 +115,8 @@ def test_a_sweep_moves_five_tryons_and_begins_none_when_it_is_late(sweep, store,
     time.forward(seconds=5)
     with monkeypatch.context() as slow:
         slow.setattr(service, "monotonic", count(step=11).__next__)
-        assert sweep()["advanced"] == 0
-    assert [sweep()["advanced"], sweep()["advanced"], sweep()["advanced"]] == [5, 1, 0]
+        assert sweep()["advanced"] == 1
+    assert [sweep()["advanced"], sweep()["advanced"]] == [5, 0]
     assert testdb.one("SELECT count(*) AS n FROM tryon WHERE status = 'ready'")["n"] == 6
 
 

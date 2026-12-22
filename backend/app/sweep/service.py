@@ -52,5 +52,7 @@ def _apply_waiting_rules() -> int:
 
 def _move_tryons(started: float) -> int:
     tryons.learn_credits()  # the shopper's page offers nothing while the last known number is 0
-    waiting = worker.overdue(_TRYONS)
-    return sum(_safely("advanced", partial(worker.advance, t)) for t in waiting if monotonic() - started < _LATE_S)
+    waiting = enumerate(worker.overdue(_TRYONS))  # the first one gets its turn however late it is
+    return sum(
+        _safely("advanced", partial(worker.advance, t)) for n, t in waiting if n == 0 or monotonic() - started < _LATE_S
+    )
