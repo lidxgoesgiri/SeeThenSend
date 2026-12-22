@@ -33,7 +33,9 @@ jobs:
       - run: uv run python cmd/verify.py --only format lint security tests
       # Audits the exact locked versions, not the ranges in pyproject.toml.
       - run: uv export --frozen --no-dev --no-emit-project -o locked.txt
-      - run: uv run pip-audit -r locked.txt --disable-pip
+      # The skipped advisory is about Pillow's ImageMath: no release fixes it yet, and the linter keeps the app
+      # from using it. Drop the option once Pillow has a fixed release.
+      - run: uv run pip-audit -r locked.txt --disable-pip --ignore-vuln CVE-2026-137940
 
   contract:
     runs-on: ubuntu-latest
