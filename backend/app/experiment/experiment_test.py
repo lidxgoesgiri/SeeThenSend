@@ -1,5 +1,6 @@
 from collections import Counter
 from datetime import timedelta
+from pathlib import Path
 from random import Random
 from statistics import NormalDist
 from uuid import UUID, uuid4
@@ -275,6 +276,13 @@ def test_a_changed_consent_text_starts_the_count_again(study, monkeypatch):
     assert (found["people_started"], found["people_completed"]) == (0, 0)
     assert sum(arm["answers"] for arm in found["arms"].values()) == 0
     assert problem(person.get("/experiment/session")) == "not-found"
+
+
+def test_the_protocol_quotes_the_text_people_agree_to():
+    protocol = Path(__file__).parents[3] / "docs/experiment-protocol.md"
+    written = " ".join(line.removeprefix("> ") for line in protocol.read_text("utf-8").splitlines())
+    assert f"version {config.EXPERIMENT_CONSENT_VERSION}:" in written
+    assert config.EXPERIMENT_CONSENT_TEXT in written
 
 
 def test_the_interval_holds_zero_without_an_effect_and_not_with_a_large_one():

@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 __all__ = ["Settings", "current", "load", "problems", "replace"]
 
 VERSION, API = "0.1.0", "/api/v1"
-CONSENT_VERSION, EXPERIMENT_CONSENT_VERSION = "2026-12-22", "2026-12-22"
+CONSENT_VERSION, EXPERIMENT_CONSENT_VERSION = "2026-12-22", "2026-12-22-2"
 CONSENT_TEXT = (  # a new text needs a new version, because the version is stored with every photo
     "I am 18 or older and this is a photo of me. I agree that it is sent to Clothsy AI to create a preview of me"
     " wearing this item. Anyone who has this link, including the store that sent it, can see these pictures."
@@ -15,8 +15,9 @@ CONSENT_TEXT = (  # a new text needs a new version, because the version is store
     " time after that. Clothsy AI keeps its own copy for up to 35 days."
 )
 EXPERIMENT_CONSENT_TEXT = (  # the same rule: every answer belongs to the text that was shown
-    "This is a short study with six pretend orders. Nothing is bought or sent. I am 18 or older. My answers are"
-    " anonymous and will be published only as totals. I can stop at any time by closing this page."
+    "This is a short study with six pretend orders. Nothing is bought or sent. I am a person aged 18 or older and I"
+    " answer for myself. My answers are anonymous and will be published only as totals. I can stop at any time by"
+    " closing this page."
 )
 
 WORKSPACE_TTL_DAYS, WORKSPACE_TOUCH_MINUTES = 14, 10
