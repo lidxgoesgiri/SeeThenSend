@@ -1,0 +1,93 @@
+/* Where the bar has no room for its links, they wait behind a button. The browser itself opens and closes that menu. The
+   way it comes in, and the button that turns into a cross, are adapted from the 8B templates; see THIRD_PARTY_NOTICES.md. */
+@layer template.sections {
+  /* In the bar it is no popover, so what browsers give one is undone here. */
+  .site-menu {
+    position: static;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: space-between;
+    width: auto;
+    height: auto;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    overflow: visible;
+    color: inherit;
+    background: var(--paper);
+  }
+
+  /* Unlike an arrow, this icon leads nowhere. */
+  .menu-button:hover svg {
+    transform: none;
+  }
+  .menu-button path {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition:
+      transform 300ms ease,
+      opacity 300ms ease;
+  }
+
+  @media (width < 64rem) {
+    .site-menu {
+      position: fixed;
+      inset: 3.75rem 0 0;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 1.5rem;
+      padding: 0.75rem var(--side) 1.5rem;
+      overflow: auto;
+      opacity: 0;
+      translate: 0 -12px;
+      transition:
+        opacity 200ms ease,
+        translate 200ms ease;
+    }
+    .site-menu:not(:popover-open) {
+      display: none;
+    }
+    .site-menu:popover-open {
+      opacity: 1;
+      translate: none;
+      transition:
+        opacity 300ms ease,
+        translate 400ms var(--out);
+      @starting-style {
+        opacity: 0;
+        translate: 0 -12px;
+      }
+    }
+    /* It fades only where it can stay on top until then. Elsewhere it is gone at once. */
+    @supports (overlay: auto) {
+      .site-menu {
+        transition-property: opacity, translate, display, overlay;
+        transition-behavior: allow-discrete;
+      }
+    }
+
+    /* The page behind it stays where it is, and keeps the room of its scroll bar. */
+    :root:has(.site-menu:popover-open) {
+      overflow: hidden;
+      scrollbar-gutter: stable;
+    }
+    header:has(.site-menu:popover-open) .menu-button path:nth-child(1) {
+      transform: translateY(7px) rotate(45deg);
+    }
+    header:has(.site-menu:popover-open) .menu-button path:nth-child(2) {
+      opacity: 0;
+    }
+    header:has(.site-menu:popover-open) .menu-button path:nth-child(3) {
+      transform: translateY(-7px) rotate(-45deg);
+    }
+
+    /* An old browser would lay the menu over the page for good. It gets the bar without one. */
+    @supports not selector(:popover-open) {
+      .site-menu,
+      .menu-button {
+        display: none;
+      }
+    }
+  }
+}

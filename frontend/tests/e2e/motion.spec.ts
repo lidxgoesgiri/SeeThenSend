@@ -15,12 +15,17 @@ test.describe("on a device without a wish", () => {
 
     await page.goto("/");
     const motion = page.getByRole("banner").getByRole("switch", { name: "Motion" });
+    // How far the lever stands from the left end.
+    const lever = () =>
+      motion.locator("span span").evaluate((it) => it.getBoundingClientRect().left - it.parentElement!.getBoundingClientRect().left);
     await expect(motion).toBeChecked();
+    expect(await lever()).toBe(20);
     for (let i = 0; i < 20 && !(await motion.evaluate((it) => it === document.activeElement)); i++) {
       await page.keyboard.press("Tab");
     }
     await page.keyboard.press("Space");
     await expect(motion).not.toBeChecked();
+    expect(await lever()).toBe(4);
 
     await page.reload();
     await expect(motion).not.toBeChecked();

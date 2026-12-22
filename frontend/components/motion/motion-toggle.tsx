@@ -16,11 +16,18 @@ export function MotionToggle({ className }: MotionToggleProps) {
       aria-checked={on}
       onClick={() => chooseMotion(!on)}
       className={cn(
-        "min-h-11 text-small font-medium underline underline-offset-4 motion-reduce:hidden",
+        "group inline-flex min-h-11 items-center gap-2.5 text-small font-medium motion-reduce:hidden",
         className,
       )}
     >
-      Motion <span aria-hidden>{on ? "on" : "off"}</span>
+      Motion
+      <span
+        aria-hidden
+        className="h-5 w-9 border-2 border-current p-0.5 transition-colors duration-200 group-aria-checked:bg-current"
+      >
+        {/* It is all border, because that is what high contrast keeps. */}
+        <span className="block size-3 border-6 border-current transition duration-200 ease-out group-aria-checked:translate-x-4 group-aria-checked:border-paper in-[.on-ink]:group-aria-checked:border-ink" />
+      </span>
     </button>
   );
 }

@@ -3,7 +3,7 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { ProblemNotice } from "@/components/problem-notice";
 import { Button, buttonVariants, TextButton } from "@/components/ui/button";
 import { api } from "@/lib/api/client";
@@ -14,12 +14,13 @@ import { cn } from "@/lib/utils";
 type TryDemoProps = {
   /** In the bar there is only room for one short button, which always leads to the demo. */
   isCompact?: boolean;
-  /** Another way to go, next to the button. */
-  children?: ReactNode;
 };
 
+/** On a phone it shares the bar with the menu, so there it is no wider than its words. */
+const IN_BAR = "w-27 px-2 sm:w-32";
+
 /** The way into the demo store. Whoever has one goes back to it, and may start a fresh one. */
-export function TryDemo({ isCompact = false, children }: TryDemoProps) {
+export function TryDemo({ isCompact = false }: TryDemoProps) {
   const router = useRouter();
   const token = useSyncExternalStore(storeKey.subscribe, storeKey.get, () => null);
   const [isFirst, setFirst] = useState(false);
@@ -46,7 +47,7 @@ export function TryDemo({ isCompact = false, children }: TryDemoProps) {
       <div className={cn(!isCompact && "flex flex-wrap items-center gap-x-5 gap-y-1 md:gap-y-3")}>
         {token !== null && !isFirst ? (
           <>
-            <Link href="/store" className={buttonVariants(look)}>
+            <Link href="/store" className={cn(buttonVariants(look), isCompact && IN_BAR)}>
               {isCompact ? "Try the demo" : "Back to your demo store"} {arrow}
             </Link>
             {!isCompact && (
@@ -61,12 +62,11 @@ export function TryDemo({ isCompact = false, children }: TryDemoProps) {
             focusableWhenDisabled
             disabled={isClosed}
             onClick={openFirst}
-            className={isCompact ? "w-32 max-[359px]:w-28 max-[359px]:px-2" : "w-44"}
+            className={isCompact ? IN_BAR : "w-44"}
           >
             {isOpening ? "Opening…" : "Try the demo"} {!isOpening && arrow}
           </Button>
         )}
-        {children}
       </div>
       {start.error && (
         <div className={cn(isCompact && "absolute inset-x-0 top-full")}>
