@@ -6,10 +6,10 @@ import { play } from "@/lib/motion/play";
 import { isSamePicture } from "@/lib/picture";
 import { Picture } from "./picture";
 
-type ImageRef = Schema<"ImageRef">;
+type Shown = Pick<Schema<"Picture">, "kind" | "image">;
 type Layer = {
   id: number;
-  image: ImageRef;
+  picture: Shown;
   /** `broken`: it could not be loaded. `renewed`: it was tried again, and will not be tried a third time. */
   address: "fine" | "broken" | "renewed";
 };
@@ -18,20 +18,20 @@ const slanted = (left: number) => `polygon(${left}% 0, 116% 0, 116% 100%, ${left
 const sweep = (ahead: number) => [{ clipPath: slanted(116 - ahead) }, { clipPath: slanted(-ahead) }];
 
 type GarmentWipeProps = {
-  image: ImageRef;
-  /** For an address that can run out. Afterwards `image` is the same picture with an address that works. */
+  picture: Shown;
+  /** For an address that can run out. Afterwards `picture` is the same one with an address that works. */
   onStale?: () => Promise<unknown>;
 };
 
 /** Another picture of the garment sweeps over the one that is there. Quick changes simply lie on top of each other. */
-export function GarmentWipe({ image, onStale }: GarmentWipeProps) {
-  const [layers, setLayers] = useState<Layer[]>([{ id: 0, image, address: "fine" }]);
+export function GarmentWipe({ picture, onStale }: GarmentWipeProps) {
+  const [layers, setLayers] = useState<Layer[]>([{ id: 0, picture, address: "fine" }]);
   const top = layers.at(-1);
 
-  if (top && !isSamePicture(top.image, image)) {
-    setLayers([...layers, { id: top.id + 1, image, address: "fine" }]);
+  if (top && !isSamePicture(top.picture.image, picture.image)) {
+    setLayers([...layers, { id: top.id + 1, picture, address: "fine" }]);
   } else if (top?.address === "broken") {
-    setLayers([...layers.slice(0, -1), { ...top, image, address: "renewed" }]);
+    setLayers([...layers.slice(0, -1), { ...top, picture, address: "renewed" }]);
   }
 
   async function renew({ id, address }: Layer) {
@@ -43,7 +43,7 @@ export function GarmentWipe({ image, onStale }: GarmentWipeProps) {
   return layers.map((layer, index) => (
     <Sheet
       key={layer.id}
-      image={layer.image}
+      picture={layer.picture}
       isSecondTry={layer.address === "renewed"}
       isOnTop={index > 0}
       onCovered={() => setLayers((all) => all.filter(({ id }) => id >= layer.id))}
@@ -53,14 +53,14 @@ export function GarmentWipe({ image, onStale }: GarmentWipeProps) {
 }
 
 type SheetProps = {
-  image: ImageRef;
+  picture: Shown;
   isSecondTry: boolean;
   isOnTop: boolean;
   onCovered: () => void;
   onError: () => void;
 };
 
-function Sheet({ image, isSecondTry, isOnTop, onCovered, onError }: SheetProps) {
+function Sheet({ picture: { kind, image }, isSecondTry, isOnTop, onCovered, onError }: SheetProps) {
   const sheet = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLSpanElement>(null);
   const covered = useEffectEvent(onCovered);
@@ -77,7 +77,7 @@ function Sheet({ image, isSecondTry, isOnTop, onCovered, onError }: SheetProps) 
       {isOnTop && <span ref={line} data-slot="wipe-line" className="absolute inset-0 bg-paper" />}
       <div ref={sheet} data-slot="wipe" className="absolute inset-0 bg-photo">
         {/* A new element loads again, even from the same address. */}
-        <Picture key={String(isSecondTry)} image={image} onError={onError} />
+        <Picture key={String(isSecondTry)} image={image} isOnModel={kind === "on_model"} onError={onError} />
       </div>
     </>
   );

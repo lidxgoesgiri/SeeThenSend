@@ -165,7 +165,7 @@ function OrderRow({ order, tab, bar }: OrderRowProps) {
         aria-current={bar !== null || undefined}
         className="grid grid-cols-[56px_minmax(0,1fr)] gap-x-3 gap-y-1.5 p-3 pl-4.5 no-underline hover:[&_b]:underline @xl:grid-cols-[56px_minmax(0,1fr)_auto] @xl:items-center"
       >
-        <span className="relative row-span-2 h-17.5 bg-photo @xl:row-span-1">
+        <span className="relative row-span-2 aspect-3/4 bg-photo @xl:row-span-1">
           <Picture image={picture.image} />
         </span>
         <span className="grid gap-0.5">
@@ -186,7 +186,7 @@ const EmptyRows = () => (
     <div className="mt-8 border-t border-hairline">
       {Array.from({ length: 6 }, (_, i) => (
         <div key={i} className="flex gap-3 border-b border-hairline bg-paper p-3 pl-4.5">
-          <div className="h-17.5 w-14 bg-photo" />
+          <div className="aspect-3/4 w-14 bg-photo" />
           <div className="grid flex-1 content-start gap-2">
             <div className="h-5 w-3/5 bg-photo" />
             <div className="h-4 w-2/5 bg-photo" />

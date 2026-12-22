@@ -19,26 +19,26 @@ test("the home page shows what the demo store sells, at its prices", () => {
   }
 });
 
-test("every picture it names is there, and those made by AI say so", () => {
+test("every picture it names is there and says that AI made it", () => {
   const pictures = [
     ...GARMENTS.flatMap(({ photo, worn }) => [photo, worn]),
     ...SAMPLE.order.options.map(({ picture }) => picture.image),
   ];
   for (const { url, alt } of pictures) {
     expect(existsSync(`public${url}`), url).toBe(true);
-    expect(alt).toMatch(url.includes("-worn") ? /^AI-generated try-on: a model wearing the / : / in (rust|cobalt|teal)$/);
+    expect(alt).toMatch(url.includes("-worn") ? /^AI-generated try-on: a model wearing the / : /^AI-generated picture: /);
   }
 });
 
 test("the example order reads like the ones in the store", () => {
   const { order, customer, now, zone } = SAMPLE;
   expect(tape(order, now, zone).text).toBe("Held for you until tomorrow, 09:40");
-  expect(storeStatus({ ...order, customer, message_sent_at: "sent" }).text).toBe("Waiting for Meera");
+  expect(storeStatus({ ...order, customer, message_sent_at: "sent" }).text).toBe("Waiting for Neha");
   const answered = { ...order, resolution: "shopper_send" as const };
-  expect(storeStatus({ ...answered, customer, message_sent_at: "sent" }).text).toBe("Meera said send");
+  expect(storeStatus({ ...answered, customer, message_sent_at: "sent" }).text).toBe("Neha said send");
   expect(receipt(answered)).toEqual({
-    title: "Thanks, Meera.",
-    stamp: { look: "sent", text: "Sent in Plum" },
-    text: "Loom & Lane has your answer. You pay ₹1,499 at the door.",
+    title: "Thanks, Neha.",
+    stamp: { look: "sent", text: "Sent in Teal" },
+    text: "Loom & Lane has your answer. You pay ₹1,299 at the door.",
   });
 });

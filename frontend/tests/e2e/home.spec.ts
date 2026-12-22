@@ -46,30 +46,39 @@ test("the opening shows the whole idea, and sends nothing", async ({ page }) => 
   const sent: string[] = [];
   page.on("request", (request) => request.method() !== "GET" && sent.push(request.url()));
   await page.goto("/");
-  await expect(row(page)).toContainText("Order 1002, Meera, Pune");
-  await expect(row(page)).toContainText("Waiting for Meera");
+  await expect(row(page)).toContainText("Order 1005, Neha, Nashik");
+  await expect(row(page)).toContainText("Waiting for Neha");
   await expect(phone(page).getByRole("status")).toHaveText("Held for you until tomorrow, 09:40");
 
-  await phone(page).getByRole("radio", { name: "Sage" }).check();
-  await expect(phone(page).getByRole("img")).toHaveAttribute("alt", /in sage$/);
-  await expect(row(page)).toContainText("Relaxed knit pullover in Plum");
-  await phone(page).getByRole("button", { name: "Send it in Sage" }).click();
-  await expect(phone(page).getByRole("status")).toHaveText("Your answer: send it in Sage");
-  await expect(phone(page).getByRole("heading", { name: "Thanks, Meera." })).toBeFocused();
-  await expect(phone(page)).toContainText("Sent in Sage");
-  await expect(row(page)).toContainText("Meera said send");
-  await expect(row(page)).toContainText("Relaxed knit pullover in Sage");
+  await phone(page).getByRole("radio", { name: "Maroon" }).check();
+  await expect(phone(page).getByRole("img")).toHaveAttribute("alt", /in maroon$/);
+  await expect(row(page)).toContainText("Festive cotton kurta in Teal");
+  await phone(page).getByRole("button", { name: "Send it in Maroon" }).click();
+  await expect(phone(page).getByRole("status")).toHaveText("Your answer: send it in Maroon");
+  await expect(phone(page).getByRole("heading", { name: "Thanks, Neha." })).toBeFocused();
+  await expect(phone(page)).toContainText("Sent in Maroon");
+  await expect(row(page)).toContainText("Neha said send");
+  await expect(row(page)).toContainText("Festive cotton kurta in Maroon");
 
   await phone(page).getByRole("button", { name: "Start over" }).click();
-  await expect(phone(page).getByRole("heading", { name: "Meera, shall we send it?" })).toBeFocused();
-  await expect(phone(page).getByRole("radio", { name: "Plum" })).toBeChecked();
-  await expect(row(page)).toContainText("Waiting for Meera");
+  await expect(phone(page).getByRole("heading", { name: "Neha, shall we send it?" })).toBeFocused();
+  await expect(phone(page).getByRole("radio", { name: "Teal" })).toBeChecked();
+  await expect(row(page)).toContainText("Waiting for Neha");
 
   await phone(page).getByRole("button", { name: "Cancel my order" }).click();
-  await expect(phone(page).getByRole("heading", { name: "Thanks, Meera." })).toBeFocused();
+  await expect(phone(page).getByRole("heading", { name: "Thanks, Neha." })).toBeFocused();
   await expect(phone(page)).toContainText("There is nothing to pay.");
-  await expect(row(page)).toContainText("Meera cancelled");
+  await expect(row(page)).toContainText("Neha cancelled");
   expect(sent).toEqual([]);
+});
+
+test("the order in the opening is one that waits in every demo store", async ({ page, request }) => {
+  const { number, status, message_sent_at, customer, product, current_variant, total_inr } = (await openStore(request)).order(1005);
+  expect({ status, isAsked: message_sent_at !== null }).toEqual({ status: "on_hold", isAsked: true });
+  await page.goto("/");
+  await expect(row(page)).toContainText(`Order ${number}, ${customer.name.split(" ")[0]}, ${customer.city}`);
+  await expect(row(page)).toContainText(`${product.title} in ${current_variant.color_name}`);
+  await expect(row(page)).toContainText(`₹${total_inr.toLocaleString("en-IN")} cash on delivery`);
 });
 
 for (const width of [320, 360, 390, 768, 1024, 1440]) {
@@ -98,6 +107,7 @@ test("every AI picture is called one, and stands with its caption", async ({ pag
       alt: image.alt,
       file: new URL(image.src).pathname,
       caption: image.closest("section")?.innerText.match(/AI-generated try-on\. The real fit may differ\.|Pictures are AI-generated try-ons\./)?.[0],
+      shopPhoto: image.closest("article")?.innerText.includes("The shop photo is AI-generated too."),
     })),
   );
   const worn = pictures.filter(({ file }) => file.endsWith("-worn.jpg"));
@@ -108,9 +118,9 @@ test("every AI picture is called one, and stands with its caption", async ({ pag
     if (alt) expect(alt, file).toMatch(/^AI-generated try-on: /);
     expect(caption, file).toBeTruthy();
   }
-  for (const { alt, file } of pictures.filter((picture) => !worn.includes(picture))) {
-    expect(alt, file).toMatch(/^[A-Z].* in \w+$/);
-    expect(alt, file).not.toContain("AI-generated");
+  for (const { alt, file, shopPhoto } of pictures.filter((picture) => !worn.includes(picture))) {
+    expect(alt, file).toMatch(/^AI-generated picture: .+ in \w+$/);
+    expect(shopPhoto, file).toBe(true);
   }
 });
 

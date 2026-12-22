@@ -22,7 +22,7 @@ export const ShopPhotoRows = () => (
           <p>
             {colour} · {price}
           </p>
-          <p className="text-small text-caption">{AI_CAPTION}</p>
+          <p className="text-small text-caption">{AI_CAPTION} The shop photo is AI-generated too.</p>
         </div>
         <div className="track perspective-[1100px]">
           <div className="frame relative aspect-5/4 overflow-hidden bg-photo">
@@ -37,7 +37,7 @@ export const ShopPhotoRows = () => (
             <span className="line" />
             <div className="sheet swept">
               <div className="near absolute inset-0">
-                <Picture image={worn} loading="lazy" />
+                <Picture image={worn} isOnModel loading="lazy" />
               </div>
               <span className={cn(labelOf("sent"), "absolute right-2.5 bottom-2.5 rotate-2 md:right-4.5 md:bottom-4.5")}>
                 Worn

@@ -1,5 +1,5 @@
 import { Picture } from "@/components/proof/picture";
-import { PLUM, SAGE } from "@/lib/home";
+import { MAROON, TEAL } from "@/lib/home";
 import { order } from "@/lib/motion/order";
 
 /** What the shop sent, drawn small: a few lines and a link. */
@@ -19,9 +19,9 @@ const Answers = () => (
     <path d="M24.5 190.500h251v54h-251zM24.5 258.500h251v54h-251z" className="fill-paper stroke-control" />
     <g fontSize="21" fontWeight="700" className="fill-ink">
       <text x="150" y="154" className="fill-paper">
-        Send it in Plum
+        Send it in Teal
       </text>
-      <text x="150" y="225">Send it in Sage</text>
+      <text x="150" y="225">Send it in Maroon</text>
       <text x="150" y="293">Cancel my order</text>
     </g>
   </svg>
@@ -32,12 +32,12 @@ const PIECES = [
   {
     title: "The garment, worn",
     text: "AI-generated try-on on a model, or on them.",
-    picture: <Picture image={PLUM} loading="lazy" />,
+    picture: <Picture image={TEAL} isOnModel loading="lazy" />,
   },
   {
     title: "The other colour",
     text: "Same price. One tap to swap.",
-    picture: <Picture image={SAGE} loading="lazy" />,
+    picture: <Picture image={MAROON} isOnModel loading="lazy" />,
   },
   { title: "The answer", text: "Send it, change it or cancel it.", picture: <Answers /> },
 ];

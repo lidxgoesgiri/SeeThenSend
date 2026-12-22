@@ -54,7 +54,7 @@ export function ShopTile({ product: { title, price_inr, variants }, payment }: S
       <div>
         <figure className="grid gap-2">
           <ProofFrame className="aspect-3/4 max-h-[42svh] w-full overflow-hidden">
-            <GarmentWipe image={picture.image} />
+            <GarmentWipe picture={picture} />
           </ProofFrame>
           <figcaption className="text-small text-caption">{shortCaption(picture)}</figcaption>
         </figure>

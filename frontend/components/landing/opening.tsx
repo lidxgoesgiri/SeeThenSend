@@ -1,7 +1,7 @@
 import "@/styles/scenes/opening.css";
 import { preload } from "react-dom";
 import { buttonVariants } from "@/components/ui/button";
-import { PLUM } from "@/lib/home";
+import { TEAL } from "@/lib/home";
 import { cn } from "@/lib/utils";
 import { HeroLoop } from "./hero-loop";
 import { LinkStage } from "./link-stage";
@@ -10,7 +10,7 @@ import { TryDemo } from "./try-demo";
 /** The first sheet leans back, and the black stage under it stands up in its place. */
 export function Opening() {
   // The largest thing on the first screen, so it comes before the scripts.
-  preload(PLUM.url, { as: "image", fetchPriority: "high" });
+  preload(TEAL.url, { as: "image", fetchPriority: "high" });
   return (
     <section id="opening" className="opening overflow-x-clip">
       <div className="first px-(--side)">
