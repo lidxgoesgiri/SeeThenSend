@@ -19,6 +19,8 @@ def test_a_new_workspace_shows_every_kind_of_order(store):
     unsent, opened = store.orders[:2]
     assert unsent["message_sent_at"] is None
     assert opened["message_sent_at"] and opened["opened_at"]
+    # The site's home page opens with this very order.
+    assert (opened["customer"]["name"], opened["current_variant"]["id"]) == ("Neha Kulkarni", "kurta-maroon")
     assert store.get("/store/orders").json()["orders"] == store.orders
 
 
