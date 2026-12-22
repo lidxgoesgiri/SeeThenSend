@@ -179,24 +179,70 @@ for (const width of [390, 1440]) {
   });
 }
 
-test("every link of the bar leads to its part, and the bar never covers the heading", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+for (const width of [390, 1440]) {
+  test(`every link of the bar leads to its part, and the bar never covers the heading at ${width} px`, async ({ page }) => {
+    const isBehindButton = width < 1024;
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await expect(page.locator(".measured .bar")).toHaveCount(5);
+    const bar = page.getByRole("banner");
+    const button = bar.getByRole("button", { name: "Menu" });
+    const links = bar.getByRole("navigation").getByRole("link");
+    await expect(button).toHaveCount(isBehindButton ? 1 : 0);
+    for (const i of [3, 0, 2, 1]) {
+      if (isBehindButton) await button.click();
+      await expect(links).toHaveCount(4);
+      const part = await links.nth(i).getAttribute("href");
+      await links.nth(i).click();
+      if (isBehindButton) await expect(links).toHaveCount(0);
+      const heading = page.locator(`${part} h2`);
+      await expect(heading).toBeInViewport();
+      // Whoever wants the bar turns round, and then it lies on top of the page.
+      await page.evaluate(() => scrollBy({ top: -10, behavior: "instant" }));
+      await expect.poll(() => bar.evaluate((it) => it.getBoundingClientRect().top)).toBe(0);
+      const { top } = await heading.evaluate((it) => it.getBoundingClientRect().toJSON());
+      expect(top).toBeGreaterThan(60);
+      expect(top).toBeLessThan(300);
+    }
+  });
+}
+
+for (const path of ["/", "/evidence"]) {
+  test(`on a phone the links of ${path} wait behind a button`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(path);
+    const bar = page.getByRole("banner");
+    const button = bar.getByRole("button", { name: "Menu" });
+    const links = bar.getByRole("navigation").getByRole("link");
+    await expect(links).toHaveCount(0);
+
+    await button.click();
+    await expect(links).toHaveCount(4);
+    expect(await smallTargets(page)).toEqual([]);
+    expect(await barriers(page)).toEqual([]);
+
+    // The page behind it stays where it is.
+    await page.mouse.move(195, 600);
+    await page.mouse.wheel(0, 500);
+    await page.keyboard.press("Tab");
+    await expect(links.first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(links).toHaveCount(0);
+    await expect(button).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+  });
+}
+
+test("an open menu closes when the screen is turned and the bar has room for the links", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto("/");
-  await expect(page.locator(".measured .bar")).toHaveCount(5);
   const bar = page.getByRole("banner");
-  const links = bar.getByRole("navigation").getByRole("link");
-  await expect(links).toHaveCount(4);
-  for (const i of [3, 0, 2, 1]) {
-    await links.nth(i).click();
-    const heading = page.locator(`${await links.nth(i).getAttribute("href")} h2`);
-    await expect(heading).toBeInViewport();
-    // Whoever wants the bar turns round, and then it lies on top of the page.
-    await page.evaluate(() => scrollBy({ top: -10, behavior: "instant" }));
-    await expect.poll(() => bar.evaluate((it) => it.getBoundingClientRect().top)).toBe(0);
-    const { top } = await heading.evaluate((it) => it.getBoundingClientRect().toJSON());
-    expect(top).toBeGreaterThan(60);
-    expect(top).toBeLessThan(300);
-  }
+  await bar.getByRole("button", { name: "Menu" }).click();
+  await page.setViewportSize({ width: 1180, height: 820 });
+  const name = await bar.getByRole("link", { name: "SeeThenSend" }).boundingBox();
+  const first = bar.getByRole("navigation").getByRole("link").first();
+  await expect.poll(async () => (await first.boundingBox())?.x).toBeGreaterThan(name!.x + name!.width);
+  await expect(bar).toBeInViewport({ ratio: 1 });
 });
 
 test("a question opens on its answer", async ({ page }) => {

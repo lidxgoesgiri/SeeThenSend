@@ -16,6 +16,6 @@ export const LogoMark = ({ className }: MarkProps) => (
 export const Brand = ({ className }: MarkProps) => (
   <p className={cn("flex items-center gap-2.5 text-[1.375rem] font-extrabold tracking-[-0.03em]", className)}>
     <LogoMark className="size-6" />
-    SeeThenSend
+    <span>SeeThenSend</span>
   </p>
 );
