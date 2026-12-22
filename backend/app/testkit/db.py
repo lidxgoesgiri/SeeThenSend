@@ -3,7 +3,10 @@
 `pytest -n 4` runs four workers, and each makes a database of its own."""
 
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import cache
+from time import monotonic, sleep
 
 import psycopg
 from psycopg import sql
@@ -53,6 +56,23 @@ def empty() -> None:
 def rows(query: str, *params) -> list[dict]:
     cur = _connection().execute(query, params or None)
     return cur.fetchall() if cur.description else []
+
+
+@contextmanager
+def meanwhile(change: str, *params) -> Iterator[None]:
+    """Someone else has done this, but their transaction ends only after the block."""
+    with psycopg.connect(URL) as c:
+        c.execute(change, params or None)
+        yield
+
+
+def wait_until_blocked(requests: int = 1) -> None:
+    """Return as soon as this many requests wait for a row that someone else has locked."""
+    deadline = monotonic() + 5
+    query = "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"
+    while len(rows(query)) < requests:
+        assert monotonic() < deadline, "nobody waits for a lock"
+        sleep(0.01)
 
 
 def one(query: str, *params) -> dict:

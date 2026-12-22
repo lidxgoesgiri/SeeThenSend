@@ -58,6 +58,17 @@ def test_repeating_a_request_never_places_a_second_order(store):
     assert len(store.get("/store/orders").json()["orders"]) == 7
 
 
+def test_a_double_click_places_one_order(store):
+    body = {"client_ref": str(uuid4()), "variant_id": "tee-rust", "payment_method": "cod"}
+    with ThreadPoolExecutor(2) as pool:
+        with testdb.meanwhile("SELECT 1 FROM workspace FOR NO KEY UPDATE"):
+            clicks = [pool.submit(store.post, "/store/orders", json=body) for _ in range(2)]
+            testdb.wait_until_blocked(2)
+        answers = [c.result() for c in clicks]
+    assert sorted(a.status_code for a in answers) == [200, 201]
+    assert answers[0].json() == answers[1].json()
+
+
 def test_two_orders_at_once_get_two_numbers(store):
     with ThreadPoolExecutor(4) as pool:
         numbers = list(pool.map(lambda _: store.place("tee-rust")["number"], range(4)))
@@ -228,6 +239,7 @@ def test_the_shopper_swaps_the_colour_and_it_is_sent(store):
     assert shopper.answer("send", "kurta-maroon").status_code == 200
     refused = shopper.answer("cancel")
     assert (problem(refused), refused.json()["order_status"]) == ("order-already-resolved", "released")
+    assert "on its way" in refused.json()["detail"]
     assert len(types(store, order)) == 4
 
 
@@ -240,6 +252,7 @@ def test_the_page_says_who_decided(store, time):
     time.forward(hours=25)
     decided = [store.shopper(o).page()["resolution"] for o in (mine, theirs, late)]
     assert decided == ["shopper_send", "store_cancel", "rule_release"]
+    assert "cancelled" in store.shopper(theirs).answer("send").json()["detail"]
 
 
 def test_a_wrong_address_waits_for_the_store_however_long_it_takes(store, time):
@@ -296,6 +309,18 @@ def test_a_wrong_address_at_the_deadline_ends_one_of_two_ways(store, time):
         pool.submit(store.get, "/store/orders").result()
     now = store.get(f"/store/orders/{order['id']}").json()
     assert (answer.result().status_code, now["status"], now["attention"]) == (409, "cancelled", "none")
+
+
+def test_the_waiting_rule_does_not_overwrite_a_decision_of_the_same_moment(store, time):
+    rules(store, no_answer_action="cancel")
+    order = store.place()
+    time.forward(hours=25)
+    release = "UPDATE orders SET status = 'released', resolution = 'store_release', resolved_at = now() WHERE id = %s"
+    with ThreadPoolExecutor(1) as pool:
+        with testdb.meanwhile(release, order["id"]):
+            board = pool.submit(store.get, "/store/orders")
+            testdb.wait_until_blocked()
+        assert board.result().json()["orders"][0]["resolution"] == "store_release"
 
 
 # --- without an answer --------------------------------------------------------------------------------------------

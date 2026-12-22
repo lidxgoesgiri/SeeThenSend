@@ -5,6 +5,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from app.catalog import service as catalog
+from app.photo import service as photos
 from app.platform import config, signing
 from app.testkit import db as testdb
 from app.testkit.app import CODE, photo, problem
@@ -164,6 +165,7 @@ def test_a_photo_deleted_between_two_questions_ends_the_tryon(shopper, clothsy, 
     assert tryon["status"] == state
     shopper.delete("/shopper/photo")
     nothing_left(shopper)
+    assert testdb.one("SELECT actor FROM order_event WHERE type = 'photo_deleted'")["actor"] == "shopper"
     calls = len(clothsy.calls)
     time.forward(minutes=1)
     assert (shopper.tryon(tryon["id"])["status"], len(clothsy.calls)) == ("deleted", calls)
@@ -186,6 +188,25 @@ def test_a_photo_deleted_while_we_work_on_it_stays_deleted(shopper, clothsy, tim
     assert testdb.rows("SELECT * FROM tryon_metric") == []
 
 
+def test_a_photo_deleted_during_an_upload_that_fails_leaves_no_trace(shopper, clothsy):
+    clothsy.next("upload", lambda: shopper.delete("/shopper/photo") and None, "UNAVAILABLE")
+    assert shopper.add_photo().json()["tryon"]["status"] == "deleted"
+    nothing_left(shopper)
+
+
+def test_what_happens_to_one_photo_leaves_the_others_alone(shopper, store, clothsy, time):
+    ready(shopper, time)
+    other = store.shopper(store.place("tee-rust"))
+    theirs = other.wait_for(other.add_photo(OTHER).json()["tryon"], time)
+    until = other.page()["photo"]["delete_after"]
+    shopper.answer("send")
+    assert other.page()["photo"]["delete_after"] == until
+    shopper.delete("/shopper/photo")
+    assert works(other, theirs["id"])
+    known = "SELECT 1 FROM clothsy_upload JOIN image USING (sha256) WHERE kind = 'person'"
+    assert len(testdb.rows(known)) == 1
+
+
 def test_a_photo_can_be_deleted_after_the_order_is_finished(shopper, time):
     ready(shopper, time)
     shopper.answer("cancel")
@@ -202,10 +223,10 @@ def works(shopper, tryon_id: str) -> bool:
     return image is not None and shopper.api.get(image["url"]).status_code == 200
 
 
-@pytest.mark.parametrize("answer", ["send", "cancel", "address_wrong"])
+@pytest.mark.parametrize("answer", [("send",), ("send", "kurta-maroon"), ("cancel",), ("address_wrong",)])
 def test_pictures_are_gone_a_day_after_the_answer(shopper, time, answer):
     done = ready(shopper, time)
-    shopper.answer(answer)
+    assert shopper.answer(*answer).status_code == 200
     time.forward(hours=23, minutes=59)
     assert works(shopper, done["id"])
     link = shopper.tryon(done["id"])["image"]["url"]
@@ -254,6 +275,15 @@ def test_new_visitors_clean_up_what_has_expired(shopper, api, time):
     assert testdb.rows("SELECT id FROM image") == []
     assert testdb.one("SELECT status FROM tryon")["status"] == "deleted"
     assert testdb.one("SELECT actor FROM order_event WHERE type = 'photo_deleted'")["actor"] == "system"
+
+
+def test_an_order_in_use_is_cleaned_up_later(shopper, time):
+    ready(shopper, time)
+    shopper.answer("send")
+    time.forward(hours=24)
+    with testdb.meanwhile("SELECT 1 FROM orders FOR UPDATE"):
+        assert photos.drop_expired(200) == 0
+    assert photos.drop_expired(200) == 2
 
 
 # --- links to pictures ----------------------------------------------------------------------------------------------
