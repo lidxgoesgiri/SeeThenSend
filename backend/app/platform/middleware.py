@@ -16,11 +16,8 @@ from app.platform import config, signing
 from app.platform.apperr import ProblemError
 
 log = logging.getLogger("seethensend")
-if not log.handlers:
-    _handler = logging.StreamHandler()
-    _handler.setFormatter(logging.Formatter("%(message)s"))
-    log.addHandler(_handler)
-    log.setLevel(logging.INFO)
+log.setLevel(logging.INFO)
+logging.basicConfig(format="%(message)s")  # does nothing on Vercel, whose own handler already writes every line
 
 _BODY_MAX, _PHOTO_BODY_MAX = 64 * 1024, config.UPLOAD_MAX_BYTES + 64 * 1024  # room for the form around the file
 _OPEN_PATHS = re.compile(r"^/api/v1/(health|internal/sweep|images/.*|catalog/images/.*)$")
