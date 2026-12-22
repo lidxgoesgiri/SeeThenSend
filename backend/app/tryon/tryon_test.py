@@ -1,5 +1,6 @@
 import io
 import json
+import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
 from random import Random
@@ -181,7 +182,7 @@ def test_every_refusal_reaches_the_shopper_as_words_and_a_next_step(shopper, sto
         "IMAGE_REJECTED": ("photo-rejected", "new_photo"),
         "GARMENT_REJECTED": ("garment-unsupported", "none"),
         "INVALID_API_KEY": ("engine-error", "none"),
-        "CONFLICT": ("engine-error", "none"),
+        "NOT_FOUND": ("engine-error", "none"),
         "INSUFFICIENT_CREDITS": ("no-credits", "none"),
     }
     seen = {}
@@ -229,6 +230,15 @@ def test_a_requested_pause_is_kept(shopper, clothsy, time):
     assert shopper.wait_for(waiting, time)["status"] == "ready"
     first, second = clothsy.sent("start")
     assert first.headers["idempotency-key"] == second.headers["idempotency-key"]
+
+
+def test_a_start_that_is_still_being_worked_on_is_repeated_and_not_given_up(shopper, clothsy, time):
+    clothsy.next("start", lambda: httpx2.Response(500), "CONFLICT")  # accepted, but the answer never arrived
+    tryon = started(shopper)
+    time.forward(seconds=10)
+    assert shopper.tryon(tryon["id"])["status"] == "queued"
+    assert shopper.wait_for(tryon, time)["status"] == "ready"
+    assert (len(clothsy.tryons), clothsy.credits) == (1, 19)
 
 
 def test_a_long_outage_at_the_start_does_not_count_against_the_rendering_time(shopper, clothsy, time):
@@ -315,7 +325,7 @@ def test_a_result_is_downloaded_again_without_asking_for_its_status(shopper, clo
     assert (metric["latency_ms"], metric["poll_gap_ms"]) == (65_000, 62_500)  # too uncertain for the evidence
 
 
-def test_a_result_that_cannot_be_fetched_for_an_hour_is_lost(shopper, clothsy, time):
+def test_a_result_that_cannot_be_fetched_for_a_day_is_lost(shopper, clothsy, time, caplog):
     tryon = started(shopper)
     for seconds in (3, 3, 15):
         clothsy.next("download", "NOT_FOUND")
@@ -323,15 +333,20 @@ def test_a_result_that_cannot_be_fetched_for_an_hour_is_lost(shopper, clothsy, t
         tryon = shopper.tryon(tryon["id"])
         assert tryon["status"] == "rendering"
     assert tryon["poll_after_ms"] == 15_000
+    time.forward(hours=22)
+    clothsy.next("download", "NOT_FOUND", "NOT_FOUND")
+    assert shopper.tryon(tryon["id"])["status"] == "rendering"  # it is paid for, and Clothsy keeps it for 24 hours
     time.forward(hours=1)
-    clothsy.next("download", "NOT_FOUND")
-    lost = shopper.tryon(tryon["id"])
+    with caplog.at_level(logging.ERROR, "seethensend"):
+        lost = shopper.tryon(tryon["id"])
     assert (lost["error"]["code"], lost["error"]["action"], lost["poll_after_ms"]) == ("result-lost", "retry", None)
+    assert "404 NOT_FOUND" in caplog.text
 
 
-def test_a_status_that_cannot_be_read_is_asked_again(shopper, clothsy, time):
+@pytest.mark.parametrize("answer", ["INTERNAL_ERROR", "NOT_FOUND", "INVALID_API_KEY"])
+def test_a_status_that_cannot_be_read_is_asked_again(shopper, clothsy, time, answer):
     tryon = started(shopper)
-    clothsy.next("status", "INTERNAL_ERROR")
+    clothsy.next("status", answer)
     time.forward(seconds=3)
     assert shopper.tryon(tryon["id"])["poll_after_ms"] == 10_000
     assert shopper.wait_for(tryon, time)["status"] == "ready"
@@ -466,6 +481,14 @@ def test_an_order_keeps_its_own_limit_forever(shopper, clothsy, time, monkeypatc
     started(shopper)
     time.forward(hours=30)
     assert refusal(shopper.try_on("kurta-maroon")) == "order_cap"
+
+
+def test_a_used_up_limit_is_told_without_asking_the_service(shopper, clothsy, monkeypatch):
+    monkeypatch.setattr(config, "TRYON_MAX_PER_ORDER", 1)
+    started(shopper)
+    asked = len(clothsy.calls)
+    assert refusal(shopper.try_on("kurta-maroon")) == "order_cap"
+    assert len(clothsy.calls) == asked
 
 
 def test_all_visitors_share_a_daily_limit(shopper, api, clothsy, settings):

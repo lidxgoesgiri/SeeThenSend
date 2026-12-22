@@ -70,9 +70,13 @@ def begin(order_id: UUID, variant_id: str | None = None, new_photo: Photo | None
     One that is running or ready is returned as it is. Otherwise a new one is queued, if the limits allow it."""
     with orders.transaction(order_id) as (c, order, now):
         _, photo, known = _plan(c, order, variant_id, new_photo, now)
-    if photo and known:
-        return known, photo["expires_at"]
-    _require_engine()
+        if photo and known:
+            return known, photo["expires_at"]
+        reason, _ = _allowance(c, order, now)
+        if reason and reason != "no_credits":  # that number may be old, so Clothsy is asked again
+            raise _unavailable(reason)
+    if not learn_credits():
+        raise _unavailable("engine_down")
     with orders.transaction(order_id) as (c, order, now):
         c.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCK,))  # the limits count the try-ons of every order
         item, photo, known = _plan(c, order, variant_id, new_photo, now)  # again, because time has passed
@@ -128,14 +132,6 @@ def _queue(c: Connection, order: Row, item: catalog.Item, photo: Row, now: datet
     }
     db.insert(c, "tryon", [tryon])
     return tryon_id
-
-
-def _require_engine() -> None:
-    """Refuse before anything is stored when no try-on can start now."""
-    if clothsy.engine() is None:
-        raise _unavailable("off")
-    if not learn_credits():
-        raise _unavailable("engine_down")
 
 
 def learn_credits() -> bool:

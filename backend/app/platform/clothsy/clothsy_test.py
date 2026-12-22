@@ -61,7 +61,7 @@ def test_a_failed_tryon_is_an_answer_not_an_error(client, fake):
 @pytest.mark.parametrize("code", ERRORS)
 def test_every_error_is_either_worth_another_try_or_final(client, fake, code):
     fake.next("status", code)
-    temporary = ERRORS[code] == 429 or ERRORS[code] >= 500
+    temporary = ERRORS[code] in (409, 429) or ERRORS[code] >= 500
     with pytest.raises(Temporary if temporary else Refused) as err:
         client.status("some-id")
     assert code in str(err.value)
