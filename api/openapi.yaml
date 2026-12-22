@@ -1450,7 +1450,7 @@ components:
         ends_at:
           type: string
           format: date-time
-          description: Fixed in advance. Sessions that begin later can be played through but are not counted.
+          description: Fixed in advance. Orders answered later can be played through but are not counted.
         people_started: { type: integer, minimum: 0 }
         people_completed: { type: integer, minimum: 0 }
         arms:

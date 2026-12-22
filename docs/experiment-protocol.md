@@ -54,8 +54,8 @@ each decision, and the average sureness.
 
 ## When it stops
 
-On 29 December 2026 at 12:00 UTC, whatever the numbers say by then. Sessions that begin later can be played through, but
-they are not counted. The code enforces this (`EXPERIMENT_ENDS_AT` in
+On 29 December 2026 at 12:00 UTC, whatever the numbers say by then. The study can still be played through later, but
+answers that arrive after that moment are not counted. The code enforces this (`EXPERIMENT_ENDS_AT` in
 [config.py](../backend/app/platform/config.py)).
 
 ## How it is calculated
