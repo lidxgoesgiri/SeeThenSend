@@ -8,7 +8,6 @@ import { TextButton } from "@/components/ui/button";
 import { api, type ApiError, type Schema } from "@/lib/api/client";
 import { colour, ENOUGH_PEOPLE, ENOUGH_RUNS, failures, speed, study, type Measures } from "@/lib/evidence";
 import { fullDate } from "@/lib/format";
-import { REPOSITORY } from "@/lib/site";
 import { Report } from "./report";
 
 const FEW_RUNS = "Not enough runs yet.";
@@ -109,12 +108,6 @@ function StudyPart() {
         {day && `The study ${isClosed ? "closed" : "closes"} on ${day}. `}The question and the last day were set before the
         first answer.
       </p>
-      <a
-        href={`${REPOSITORY}/blob/main/docs/experiment-protocol.md`}
-        className="inline-flex min-h-11 items-center justify-self-start font-medium underline-offset-4"
-      >
-        How the study works
-      </a>
     </Part>
   );
 }
