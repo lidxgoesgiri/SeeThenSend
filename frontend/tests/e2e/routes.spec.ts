@@ -93,6 +93,8 @@ for (const route of routes) {
     const secrets = await visit(page, request, route);
     said.push(await page.title());
     expect(strangers).toEqual([]);
+    // Loading the page behind a link ahead of time brings its large picture along.
+    expect(said.some((text) => text.includes("/hero/")), "the pictures of the home page").toBe(route === "/");
     for (const secret of secrets) {
       expect(secret.length).toBeGreaterThan(20);
       expect(said.filter((text) => text.includes(secret))).toEqual([]);

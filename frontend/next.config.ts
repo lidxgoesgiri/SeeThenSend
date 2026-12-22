@@ -31,7 +31,8 @@ const config: NextConfig = {
   async headers() {
     return [
       {
-        source: "/(.*)",
+        // The API sends headers of its own, and on the host these would replace them.
+        source: "/((?!api/v1/).*)",
         headers: [
           { key: "Content-Security-Policy", value: contentSecurityPolicy },
           { key: "X-Content-Type-Options", value: "nosniff" },

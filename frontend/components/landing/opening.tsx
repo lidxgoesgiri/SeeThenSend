@@ -18,8 +18,9 @@ export function Opening() {
           <div className="lead grid gap-5 md:max-lg:col-span-2 lg:gap-6.5 lg:self-end">
             <h1 className="text-display">See it on you, then we send it.</h1>
             <p className="max-w-[46ch] md:text-lead">
-              At one large Indian marketplace, 24 of 100 cash-on-delivery orders were not delivered. Here the shop holds the
-              parcel until the shopper has seen the garment on and answered.
+              At one large Indian marketplace, 24 of 100 cash-on-delivery orders were not delivered in{" "}
+              <span className="whitespace-nowrap">mid-2025</span>. Here the parcel waits until the shopper sees the garment on
+              and answers.
             </p>
             <TryDemo>
               <a
