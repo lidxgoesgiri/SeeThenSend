@@ -4,6 +4,7 @@ import hashlib
 import io
 import re
 from dataclasses import dataclass, field
+from threading import Lock
 
 from PIL import Image, ImageOps
 
@@ -11,6 +12,7 @@ from app.platform import config
 from app.platform.apperr import ProblemError
 
 _KNOWN = re.compile(rb"\xff\xd8\xff|\x89PNG\r\n\x1a\n|RIFF.{4}WEBP", re.DOTALL)  # the first bytes, not the file name
+_one_at_a_time = Lock()  # a file of 100 kB may need hundreds of megabytes while it is open
 
 
 @dataclass(frozen=True)
@@ -27,10 +29,10 @@ def ingest(data: bytes) -> Photo:
     if not _KNOWN.match(data):
         raise ProblemError("unsupported-media", "Please use a JPEG, PNG or WebP photo.")
     try:
-        im = _upright(data)
+        with _one_at_a_time:
+            im = _small_and_upright(data)
     except Exception as err:  # broken files make Pillow raise almost anything
         raise ProblemError("unsupported-image", "This picture is damaged or too large to open.") from err
-    im.thumbnail((config.PHOTO_LONG_SIDE, config.PHOTO_LONG_SIDE), Image.Resampling.LANCZOS)
     if min(im.size) < config.PHOTO_MIN_SHORT_SIDE:
         raise ProblemError(
             "photo-too-small",
@@ -43,13 +45,17 @@ def ingest(data: bytes) -> Photo:
     return Photo(clean, im.width, im.height, hashlib.sha256(clean).hexdigest())
 
 
-def _upright(data: bytes) -> Image.Image:
+def _small_and_upright(data: bytes) -> Image.Image:
     with Image.open(io.BytesIO(data), formats=("JPEG", "PNG", "WEBP")) as im:
         if im.width * im.height > config.PHOTO_MAX_PIXELS:
             raise ValueError("too many pixels")
-        turned = ImageOps.exif_transpose(im)
-        if not turned.has_transparency_data:
-            return turned.convert("RGB")
-        white = Image.new("RGBA", turned.size, "white")
-        white.alpha_composite(turned.convert("RGBA"))
-        return white.convert("RGB")
+        mode = "RGBA" if im.has_transparency_data else "RGB"
+        photo = im if im.mode == mode else im.convert(mode)
+        # Small before anything else, because every step copies the whole picture.
+        photo.thumbnail((config.PHOTO_LONG_SIDE, config.PHOTO_LONG_SIDE), Image.Resampling.LANCZOS)
+        photo = ImageOps.exif_transpose(photo)
+    if mode == "RGB":
+        return photo
+    white = Image.new("RGBA", photo.size, "white")
+    white.alpha_composite(photo)
+    return white.convert("RGB")
