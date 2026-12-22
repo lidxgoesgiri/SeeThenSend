@@ -101,6 +101,7 @@ test("too few runs are counted, and nothing more is said about them", () => {
     "No colour has been measured yet.",
     "No try-on has been made yet.",
   ]);
+  expect(speed({ ...nothing, latency: { ...nothing.latency, excluded: 8 } }).finding).toBe("No time is exact enough to count yet.");
   for (const part of [speed, colour, failures]) expect(part(undefined).finding).toBeUndefined();
 });
 

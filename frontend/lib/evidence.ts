@@ -80,12 +80,13 @@ export function measures(evidence: Evidence | undefined): Measures[] {
 export function speed(evidence: Evidence | undefined): Finding {
   const latency = evidence?.latency;
   const { p50_ms: half, p95_ms: most } = latency ?? {};
+  const none = latency?.excluded ? "No time is exact enough to count yet." : "No try-on has been timed yet.";
   const lasted = time(latency, "max_ms");
   return {
     finding:
       half != null && most != null
         ? `Half were ready in ${inSeconds(half)}, 95 of 100 within ${inSeconds(most)}.`
-        : latency && tooFew(latency.n, "No try-on has been timed yet.", "how long it takes"),
+        : latency && tooFew(latency.n, none, "how long it takes"),
     title: "Until the picture is there",
     amount: runsOf(latency?.n),
     rows: [
