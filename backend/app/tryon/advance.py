@@ -196,7 +196,7 @@ def _collect(engine: Engine, row: Row) -> None:
             _wait(row, seen)
             return
         if found.state == "failed":
-            _fail(row, "engine-failed")
+            _fail(row, "engine-failed", found.message)
             return
         with db.tx() as c:  # on its own, so that a failing download never has to ask again
             _write(c, row, lease_until=row["lease_until"], result_url=found.result_url)
@@ -293,7 +293,7 @@ def _finish(row: Row, result: _Picture, quality: Quality, asked_before: datetime
     middleware.event("tryon.ready", tryon_id=row["id"], **numbers)
 
 
-def _fail(row: Row, code: str, trouble: Exception | None = None) -> None:
+def _fail(row: Row, code: str, trouble: Exception | str | None = None) -> None:
     now = clock.now()
     with db.tx() as c:
         _lock_order(c, row)

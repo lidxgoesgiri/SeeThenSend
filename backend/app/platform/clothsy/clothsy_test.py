@@ -55,7 +55,7 @@ def test_a_failed_tryon_is_an_answer_not_an_error(client, fake):
     fake.pending, fake.outcome = 0, "failed"
     ids = [client.upload(data, "image/jpeg").id for data in (PERSON, GARMENT)]
     found = client.status(client.start(*ids, "Kurta", "sts-key-1"))
-    assert (found.state, found.result_url) == ("failed", None)
+    assert (found.state, found.result_url, found.message) == ("failed", None, "Words for people.")
 
 
 @pytest.mark.parametrize("code", ERRORS)

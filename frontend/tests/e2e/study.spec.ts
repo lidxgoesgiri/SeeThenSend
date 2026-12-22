@@ -177,13 +177,14 @@ test.describe("three kinds of message", () => {
       if (alt === null) {
         kinds.push("text");
         await expect(caption).toHaveCount(0);
-      } else if (alt.startsWith("AI-generated")) {
+      } else if (alt.startsWith("AI-generated try-on")) {
         kinds.push("worn");
         expect(alt).toMatch(/^AI-generated try-on: a model wearing/);
         await expect(caption).toHaveText("AI-generated try-on. The real fit may differ.");
       } else {
         kinds.push("listing");
-        await expect(caption).toHaveText("Garment photo.");
+        expect(alt).toMatch(/^AI-generated picture: /);
+        await expect(caption).toHaveText("AI-generated picture of the garment.");
       }
       expect(await barriers(page), kinds.at(-1)).toEqual([]);
       for (const width of [320, 360, 1440]) {
