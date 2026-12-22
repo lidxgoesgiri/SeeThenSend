@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { Brand } from "@/components/brand";
 import { MotionToggle } from "@/components/motion/motion-toggle";
+import { REPOSITORY } from "@/lib/site";
 
-const REPOSITORY = "https://github.com/lidxgoesgiri/SeeThenSend";
 const LINK = "inline-flex min-h-11 items-center no-underline";
 
-export const SiteFooter = () => (
+type SiteFooterProps = { asksForVolunteers: boolean };
+
+export const SiteFooter = ({ asksForVolunteers }: SiteFooterProps) => (
   <footer className="on-ink relative grid gap-6 bg-ink px-(--side) pt-14 pb-10 text-paper">
     <span data-enter="" className="crease absolute inset-x-(--side) top-0 h-px bg-paper" />
     <Brand />
@@ -20,11 +22,13 @@ export const SiteFooter = () => (
           <span className="draws-line">MIT licence</span>
         </a>
       </li>
-      <li>
-        <Link href="/study" className={LINK}>
-          <span className="draws-line">Volunteer study</span>
-        </Link>
-      </li>
+      {asksForVolunteers && (
+        <li>
+          <Link href="/study" className={LINK}>
+            <span className="draws-line">Volunteer study</span>
+          </Link>
+        </li>
+      )}
     </ul>
     <p className="text-small text-on-dark">Layout and motion parts from 8B templates (MIT).</p>
     <MotionToggle className="justify-self-start" />

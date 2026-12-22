@@ -322,7 +322,7 @@ test.describe("on every screen", () => {
       await openBoard(page, request, 1005);
       const pages = page.getByRole("navigation", { name: "Store" }).getByRole("link");
       const here = page.getByRole("navigation", { name: "Store" }).locator("[aria-current=page]");
-      await expect(pages).toHaveText(["Orders", "Shop", "Rules"]);
+      await expect(pages).toHaveText(["Orders", "Shop", "Rules", "Measurements"]);
       await expect(here).toHaveText("Orders");
       for (const [name, title] of [
         ["Shop", "Place a cash-on-delivery order and watch it wait."],

@@ -107,10 +107,10 @@ export async function recordMoves(page: Page): Promise<() => Promise<Move[]>> {
 export const movesOf = (moves: Move[], slot: string) =>
   moves.filter((move) => move.slot === slot).map(({ duration, delay }) => [duration, delay]);
 
-/** Nothing is moving any more, and nothing keeps on moving. */
+/** Nothing is moving any more, and nothing keeps on moving. What waits to be seen stands still. */
 export const comesToRest = (page: Page) =>
   expect
-    .poll(() => page.evaluate(() => document.getAnimations().filter(({ playState }) => playState !== "finished").length))
+    .poll(() => page.evaluate(() => document.getAnimations().filter(({ playState }) => playState === "running").length))
     .toBe(0);
 
 /** What axe finds that keeps somebody from using the page. */
