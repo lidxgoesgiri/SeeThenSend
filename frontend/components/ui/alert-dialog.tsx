@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 import { Button } from "./button";
 
 export const AlertDialog = Primitive.Root;
-export const AlertDialogTrigger = Primitive.Trigger;
 
 type ContentProps = Primitive.Popup.Props & Pick<Primitive.Portal.Props, "container">;
 

@@ -39,7 +39,11 @@ export function AnswerBar({ order, option, onAnswer }: AnswerBarProps) {
       </Button>
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <ConfirmDialog
-          trigger={<TextButton disabled={isClosed}>Cancel my order</TextButton>}
+          trigger={(asks) => (
+            <TextButton disabled={isClosed} {...asks}>
+              Cancel my order
+            </TextButton>
+          )}
           title="Cancel your order?"
           confirm="Cancel my order"
           running="Cancelling…"

@@ -56,6 +56,32 @@ test.describe("a preview on the shopper's own photo", () => {
     expect(await uploads()).toEqual([]);
   });
 
+  test("while a photo is being read the button is closed, but keeps the focus", async ({ page, request }) => {
+    await page.addInitScript(() => {
+      const read = window.createImageBitmap;
+      const isRead = new Promise((resolve) => Object.assign(window, { finishReading: resolve }));
+      window.createImageBitmap = async (file: ImageBitmapSource) => {
+        await isRead;
+        return read(file);
+      };
+    });
+    await openShopper(page, request);
+    await button(page, "See it on me").click();
+    await page.getByLabel("Choose a photo").setInputFiles(await takePhoto(page));
+    await expect(page.getByText("Reading your photo…")).toBeVisible();
+    const make = button(page, "Make my preview");
+    await make.focus();
+    await page.keyboard.press("Enter");
+    await expect(make).toBeFocused();
+    await expect(make).toHaveAttribute("aria-disabled", "true");
+    await expect(page.getByText(/^Add your photo first|^Tick the box/)).toHaveCount(0);
+
+    await page.evaluate(() => (window as unknown as { finishReading: () => void }).finishReading());
+    await expect(page.getByText("Your photo. It isn't sent yet.")).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(tick(page)).toBeFocused();
+  });
+
   test("a phone photo goes out upright, small and without where it was taken", async ({ page, request }) => {
     const uploads = await recordUploads(page);
     await openShopper(page, request);

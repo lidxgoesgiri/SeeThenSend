@@ -1,10 +1,17 @@
-import type { Page } from "@playwright/test";
+import { gzipSync } from "node:zlib";
+import type { APIRequestContext, Page } from "@playwright/test";
 import { APP } from "../../playwright.config";
 import { answerWithSampleData, barriers, expect, openShopper, openStore, recordMoves, sidewaysOverflow, test } from "./app";
 
 const PHONE = { width: 390, height: 844 };
 const send = (page: Page, colour: string) => page.getByRole("button", { name: `Send it in ${colour}` });
 const title = (page: Page) => page.getByRole("heading", { level: 1 });
+/** Everything a current browser has to run before the page works. */
+async function firstScripts(request: APIRequestContext) {
+  const html = await (await request.get("/o")).text();
+  const tags = html.match(/<script[^>]* src="[^"]+"[^>]*>/g) ?? [];
+  return tags.filter((tag) => !/nomodule/i.test(tag)).map((tag) => tag.replace(/.* src="([^"]+)".*/, "$1"));
+}
 const hasFocus = (page: Page) => page.evaluate(() => document.activeElement !== document.body);
 
 test.use({ viewport: PHONE });
@@ -55,6 +62,29 @@ test.describe("one order, from its link to the answer", () => {
     await expect(title(page)).toHaveText("Thanks, Ritu.");
     await expect(title(page)).toBeFocused();
     await expect(page.getByText("Loom & Lane has your answer. There is nothing to pay.")).toBeVisible();
+  });
+
+  test("the question comes after the page, and can be asked again when it did not arrive", async ({ page, request }) => {
+    const scripts = await firstScripts(request);
+    let isOffline = true;
+    await page.route("**/_next/static/**/*.js", (route) => {
+      const { pathname } = new URL(route.request().url());
+      return isOffline && !scripts.includes(pathname) ? route.abort() : route.continue();
+    });
+    await openShopper(page, request);
+    const cancel = page.getByRole("button", { name: "Cancel my order" });
+    await cancel.click();
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+      "We can't reach the service. Check your connection and try again.",
+    );
+    await expect(cancel).toBeFocused();
+
+    isOffline = false;
+    await cancel.click();
+    await expect(page.getByRole("alertdialog", { name: "Cancel your order?" })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(cancel).toBeFocused();
   });
 
   test("a wrong address is a note for the store, not an answer", async ({ page, request }) => {
@@ -249,6 +279,13 @@ test.describe("states from the sample data", () => {
     await expect(page.getByRole("alertdialog")).toBeVisible();
     expect(await barriers(page), "the question").toEqual([]);
   });
+});
+
+test("a phone gets at most 180 kB of scripts before the page works", async ({ request }) => {
+  const scripts = await firstScripts(request);
+  expect(scripts.length).toBeGreaterThan(3);
+  const sizes = await Promise.all(scripts.map(async (path) => gzipSync(await (await request.get(path)).body()).length));
+  expect(sizes.reduce((sum, size) => sum + size, 0)).toBeLessThanOrEqual(180_000);
 });
 
 test("a service that is still waking up is waited for", async ({ page }) => {

@@ -1,60 +1,62 @@
 "use client";
 
-import { createContext, useContext, useRef, useState, type ReactElement, type RefObject } from "react";
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { createContext, useContext, useEffect, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { ApiError } from "@/lib/api/client";
 import { useCommand } from "@/lib/use-command";
+import type { ConfirmQuestion, Question } from "./confirm-question";
 import { ProblemNotice } from "./problem-notice";
 
 /** Where questions open: inside the phone on the store's screen, over the whole page everywhere else. */
 export const DialogHome = createContext<RefObject<HTMLElement | null> | undefined>(undefined);
 
-type ConfirmDialogProps = {
-  trigger: ReactElement;
-  title: string;
-  children: string;
-  confirm: string;
-  /** The same words while it is being done, like "Cancelling…". */
-  running: string;
-  keep: string;
-  side: "store" | "shopper";
-  onConfirm: () => Promise<void>;
+/** A sixth of the scripts on the shopper's page, for a question that few people ask for. */
+async function loadDialog() {
+  try {
+    return (await import("./confirm-question")).ConfirmQuestion;
+  } catch {
+    throw new ApiError("offline");
+  }
+}
+
+type ConfirmDialogProps = Question & {
+  /** The button that asks. */
+  trigger: (asks: { onClick: (event: MouseEvent<HTMLElement>) => void; "aria-haspopup": "dialog" }) => ReactNode;
 };
 
-/** For what cannot be undone. It stays open until it is done, and says so when it did not work. */
-export function ConfirmDialog(props: ConfirmDialogProps) {
-  const { trigger, title, children, confirm, running, keep, side, onConfirm } = props;
-  const home = useContext(DialogHome);
+/** For what cannot be undone. The dialog comes after the page, or at the latest when it is asked for. */
+export function ConfirmDialog({ trigger, ...question }: ConfirmDialogProps) {
+  const [Dialog, setDialog] = useState<typeof ConfirmQuestion>();
   const [isOpen, setOpen] = useState(false);
-  const isDone = useRef(false);
-  const command = useCommand(async () => {
-    await onConfirm();
-    isDone.current = true;
-    setOpen(false);
+  const [asker, setAsker] = useState<HTMLElement | null>(null);
+  const home = useContext(DialogHome);
+  const ask = useCommand(async () => {
+    const loaded = Dialog ?? (await loadDialog());
+    setDialog(() => loaded);
+    setOpen(true);
   });
 
+  useEffect(() => {
+    loadDialog().then(
+      (loaded) => setDialog(() => loaded),
+      () => {}, // Then it is asked for again.
+    );
+  }, []);
+
   return (
-    <AlertDialog open={isOpen} onOpenChange={setOpen}>
-      <AlertDialogTrigger render={trigger} />
-      {/* Once it is done, what it led to takes the focus. */}
-      <AlertDialogContent container={home} finalFocus={() => !isDone.current}>
-        <AlertDialogTitle>{title}</AlertDialogTitle>
-        <AlertDialogDescription>{children}</AlertDialogDescription>
-        {command.error && <ProblemNotice error={command.error} side={side} doing="sending" />}
-        <div className="grid gap-2">
-          <Button variant="danger" focusableWhenDisabled disabled={command.isClosed} onClick={() => command.run()}>
-            {command.isRunning ? running : confirm}
-          </Button>
-          <AlertDialogCancel>{keep}</AlertDialogCancel>
+    <>
+      {ask.error && (
+        <div className="basis-full">
+          <ProblemNotice error={ask.error} side={question.side} doing="reading" />
         </div>
-      </AlertDialogContent>
-    </AlertDialog>
+      )}
+      {trigger({
+        "aria-haspopup": "dialog",
+        onClick: (event) => {
+          setAsker(event.currentTarget);
+          ask.run();
+        },
+      })}
+      {Dialog && <Dialog {...question} isOpen={isOpen} onOpenChange={setOpen} container={home} asker={asker} />}
+    </>
   );
 }
