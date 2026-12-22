@@ -129,16 +129,34 @@ describe("pictures", () => {
   test.each<[string, Partial<Schema<"Picture">>, boolean, string]>([
     ["a try-on on the shopper", { kind: "on_you", recorded_at: null }, true, "AI-generated try-on. The real fit may differ."],
     [
+      "a try-on whose colour nobody could measure",
+      { kind: "on_you", recorded_at: null, note: "color_unchecked" },
+      true,
+      "AI-generated try-on. The real fit may differ. We couldn't check the colour in this picture.",
+    ],
+    [
+      "a try-on in the wrong colour",
+      { kind: "on_you", recorded_at: null, note: "color_shifted" },
+      true,
+      "AI-generated try-on. The real fit may differ. The colour in this picture is wrong.",
+    ],
+    [
+      "a model, shown because the shopper's own came out wrong",
+      { note: "color_shifted" },
+      true,
+      "AI-generated try-on. The real fit may differ. On a model, recorded 21 Dec 2026.",
+    ],
+    [
       "a recorded try-on on a model",
       {},
       true,
-      "AI-generated try-on. The real fit may differ. On a model, recorded 21 December 2026.",
+      "AI-generated try-on. The real fit may differ. On a model, recorded 21 Dec 2026.",
     ],
     [
       "a recorded try-on on the example shopper",
       { kind: "on_sample" },
       true,
-      "AI-generated try-on. The real fit may differ. On an example shopper, recorded 21 December 2026.",
+      "AI-generated try-on. The real fit may differ. On an example shopper, recorded 21 Dec 2026.",
     ],
     ["a real garment photo", { kind: "garment", recorded_at: null }, false, "Garment photo."],
     ["a generated garment picture", { kind: "garment", recorded_at: null }, true, "AI-generated picture of the garment."],

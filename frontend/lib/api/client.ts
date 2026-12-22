@@ -1,3 +1,4 @@
+import { pause } from "../utils";
 import type { components } from "./types.gen";
 
 export type Schema<Name extends keyof components["schemas"]> = components["schemas"][Name];
@@ -23,8 +24,6 @@ export type ApiRequest = {
   token?: string;
   body?: object;
 };
-
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function transport({ method, path, token, body }: ApiRequest): Promise<Response> {
   if (process.env.NEXT_PUBLIC_API_MODE === "fixtures") {

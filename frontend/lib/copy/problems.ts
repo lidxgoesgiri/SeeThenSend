@@ -6,7 +6,7 @@ type Slug = Schema<"Problem">["type"];
 type Reader = { side: "store" | "shopper"; doing: "reading" | "sending" };
 
 /** What went wrong and what to do next, in words for the person looking at the screen. */
-export function problemText({ type, problem }: ApiError, { side, doing }: Reader): string {
+export function problemText({ type, problem }: Pick<ApiError, "type" | "problem">, { side, doing }: Reader): string {
   const unreadable = "We can't read that photo. Use a JPEG, PNG or WebP.";
   const text = {
     offline: "We can't reach the service. Check your connection and try again.",

@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import useSWR from "swr";
 import { MotionToggle } from "@/components/motion/motion-toggle";
+import { Picture } from "@/components/proof/picture";
 import { ProofFrame } from "@/components/proof/proof-frame";
 import { StatusTag } from "@/components/proof/status-tag";
 import { Button } from "@/components/ui/button";
@@ -113,11 +114,12 @@ export function Specimen() {
           {catalog?.products.flatMap((product) =>
             product.variants.map((variant) => (
               <li key={variant.id} className="grid content-start gap-2 bg-paper p-2.5">
-                <ProofFrame
-                  image={variant.on_model?.image ?? variant.garment}
-                  edge="waiting"
-                  caption={variant.on_model ? pictureCaption(variant.on_model) : "Garment photo."}
-                />
+                <ProofFrame edge="waiting" className="aspect-3/4">
+                  <Picture image={variant.on_model?.image ?? variant.garment} />
+                </ProofFrame>
+                <p className="text-small text-caption">
+                  {variant.on_model ? pictureCaption(variant.on_model) : "Garment photo."}
+                </p>
                 <p className="flex items-center gap-2 font-semibold">
                   <span className="size-7 border border-ink" style={{ background: variant.color_hex }} />
                   {variant.color_name}

@@ -1,14 +1,15 @@
 const running = new WeakMap<Element, Animation>();
 
-/** The curves in styles/tokens.css. */
-type Curve = "out" | "fold" | "turn" | "slam";
+/** The curves in styles/tokens.css, and an even pace. */
+type Curve = "out" | "fold" | "turn" | "slam" | "linear";
 type Timing = { duration: number; delay?: number; curve?: Curve };
 
 /** The visitor's switch. A device that asks for less motion always wins over it. */
 export const motionIsOn = () =>
   document.documentElement.dataset.motion === "on" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export const curve = (name: Curve) => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`);
+export const curve = (name: Curve) =>
+  name === "linear" ? name : getComputedStyle(document.documentElement).getPropertyValue(`--${name}`);
 
 /**
  * Plays one move, once. Write the final state to the page first: when motion is off, or the browser refuses, nothing

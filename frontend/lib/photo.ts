@@ -37,6 +37,9 @@ export async function preparePhoto(file: Blob): Promise<PreparedPhoto> {
   context.imageSmoothingQuality = "high";
   context.drawImage(bitmap, 0, 0, size.width, size.height);
   bitmap.close();
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
-  return blob ? { blob } : { problem: "/problems/unsupported-image" };
+  // Not `toBlob`: Chrome puts that off, for up to seven seconds, while the shopper fills in the next field.
+  const [, base64] = canvas.toDataURL("image/jpeg", 0.88).split(",");
+  if (!base64) return { problem: "/problems/unsupported-image" };
+  const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+  return { blob: new Blob([bytes], { type: "image/jpeg" }) };
 }
