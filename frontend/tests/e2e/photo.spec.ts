@@ -219,6 +219,16 @@ test.describe("a preview on the shopper's own photo", () => {
     await expect(tick(page)).not.toBeChecked();
   });
 
+  test("a photo is ready at once, whatever is touched next", async ({ page, request }) => {
+    // Chrome encodes for `toBlob` while nobody uses the page. Ticking the box can put it off by seven seconds.
+    await page.addInitScript(() => (HTMLCanvasElement.prototype.toBlob = () => {}));
+    await openShopper(page, request);
+    await button(page, "See it on me").click();
+    await page.getByLabel("Choose a photo").setInputFiles(await takePhoto(page));
+    await tick(page).check();
+    await expect(page.getByText("Your photo. It isn't sent yet.")).toBeVisible();
+  });
+
   test("a file that is no photo is refused on the spot", async ({ page, request }) => {
     await openShopper(page, request);
     await button(page, "See it on me").click();
