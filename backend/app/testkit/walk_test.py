@@ -77,7 +77,7 @@ def test_it_stops_at_what_is_wrong_and_names_it(visit, monkeypatch, wrong, found
     assert found in str(stopped.value)
 
 
-def test_with_the_code_it_makes_one_real_tryon_and_deletes_the_photo(clothsy, visit):
+def test_with_the_code_it_makes_one_real_tryon_and_deletes_the_photo(clothsy, visit, shelf):
     lines = visit(CODE, clothsy_mode="live")
     [line] = [line for line in lines if line.startswith("live try-on: match, colour off by ")]
     assert " s; " in line
