@@ -1,5 +1,6 @@
-/* The first sheet leans back, a black stage stands up from under it, and four panels unfold on it. Adapted from the 8B
-   templates; see THIRD_PARTY_NOTICES.md. */
+/* The first sheet leans back, a black stage stands up from under it, and four panels unfold on it. On a phone the words
+   are read while the page moves, so there they stay upright and only the pictures unfold. Adapted from the 8B templates;
+   see THIRD_PARTY_NOTICES.md. */
 @property --a {
   syntax: "<angle>";
   inherits: true;
@@ -93,9 +94,16 @@
           animation: none;
         }
         @media (max-width: 767px) {
+          .opening :is(.stage, .sheet, .phone) {
+            animation: none;
+          }
           .opening .piece {
+            translate: none;
+            rotate: none;
+            perspective: 800px;
+          }
+          .opening .piece > :first-child {
             transform-origin: 50% calc(100% * var(--odd));
-            translate: 0 calc(-1 * var(--edge) * (round(100%, 1px) + var(--gap)) * (1 - cos(var(--a))));
             rotate: x calc(var(--a) * (2 * var(--odd) - 1));
           }
         }

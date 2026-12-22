@@ -3,7 +3,7 @@ import { expect, test } from "./app";
 
 /** One part of every scene that follows the page, and what of it changes on the way. */
 const SCENES = [
-  { scene: "the link unfolds", part: ".opening .piece", changes: "rotate" },
+  { scene: "the link unfolds", part: ".opening .piece .shade", changes: "opacity" },
   { scene: "the tape is pulled", part: ".how .seal", changes: "clipPath" },
   { scene: "the garment sweeps over the shop photo", part: ".worn .swept", changes: "clipPath" },
   { scene: "the squares fill", part: ".hundred .square", changes: "opacity" },
@@ -174,6 +174,31 @@ test.describe("on a device without a wish", () => {
     expect(moved.filter((names) => names.length > 1)).toEqual([]);
     expect(new Set(moved.flat())).toEqual(new Set(["rise", "lift", "unfold", "crease"]));
     await expect(page.locator("[data-enter=waiting]")).toHaveCount(0);
+  });
+
+  test("on a phone every word stays upright on its way", async ({ page }) => {
+    await page.setViewportSize(SIZES[0]!);
+    await page.goto("/");
+    await expect(bars(page)).toHaveCount(5);
+    const tilted = await page.evaluate(async () => {
+      const words = [...document.querySelectorAll<HTMLElement>("main :is(h1, h2, h3, p, dt, dd, summary, button, a)")].filter(
+        (it) => it.checkVisibility({ visibilityProperty: true }) && !it.closest("[aria-hidden]"),
+      );
+      await Promise.all(document.querySelector("#opening")!.getAnimations({ subtree: true }).filter(({ timeline }) => timeline instanceof DocumentTimeline).map(({ finished }) => finished));
+      const found = new Set<string>();
+      for (let y = 0; y < document.documentElement.scrollHeight - innerHeight; y += 60) {
+        scrollTo({ top: y, behavior: "instant" });
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        for (const it of words) {
+          const { top, bottom, width, height } = it.getBoundingClientRect();
+          if (bottom < 0 || top > innerHeight) continue;
+          // Whatever is turned in space is drawn in another size than it was laid out in.
+          if (Math.abs(height - it.offsetHeight) > 1 || Math.abs(width - it.offsetWidth) > 1) found.add(it.textContent.trim().slice(0, 50));
+        }
+      }
+      return [...found];
+    });
+    expect(tilted).toEqual([]);
   });
 
   for (const size of [...SIZES, { width: 360, height: 640 }]) {
@@ -394,7 +419,8 @@ test.describe("on a device without a wish", () => {
       await page.evaluate(() => scrollBy({ top: innerHeight / 2, behavior: "instant" }));
       expect(await turned(".opening .phone")).toBe("none");
       await cancel.blur();
-      await expect.poll(() => turned(".opening .phone")).toMatch(/^y -\d/);
+      // On a phone it stands still for everybody.
+      await expect.poll(() => turned(".opening .phone")).toMatch(size.width < 768 ? /^none$/ : /^y -\d/);
     });
   }
 });
